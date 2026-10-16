@@ -3,6 +3,10 @@ import json
 import os
 import sys
 
+if len(sys.argv) < 3 or (len(sys.argv) > 1 and sys.argv[1] in ('-h', '--help')):
+    print("Usage: python create_manifest.py <version> <apk_name> [patch_name] [repo] [old_apk_path] [old_version_code]")
+    sys.exit(0 if (len(sys.argv) > 1 and sys.argv[1] in ('-h', '--help')) else 1)
+
 version = sys.argv[1]
 apk_name = sys.argv[2]
 patch_name = sys.argv[3] if len(sys.argv) > 3 else None
@@ -37,6 +41,7 @@ new_apk_sha = sha256(apk_name)
 manifest = {
     'code': version_code,
     'version': version,
+    'channel': 'stable',
     'created_at': "2026-08-08T00:00:00Z", # Placeholder timestamp
     'files': [
         {

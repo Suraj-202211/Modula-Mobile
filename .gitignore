@@ -12,6 +12,8 @@ coverage/
 
 # Ignore large files
 *.apk
+*.patch
+releases/patches/
 android/jdk*
 android/jdk*/*
 updates/*
@@ -21,3 +23,5 @@ temp_logs/
 release_*.json
 release_assets.json
 jdk*/
+scratch/
+releases/test_reconstruction/

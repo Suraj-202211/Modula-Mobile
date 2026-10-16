@@ -543,18 +543,31 @@ class MainActivity : BaseAppCompatActivity() {
                 Box(Modifier.fillMaxSize()) {
                     if (updateState is UpdateState.Available && !(updateState as UpdateState.Available).info.mandatory && !isBannerDismissed) {
                         Box(Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(bottom = 64.dp)) {
+                            val availableInfo = (updateState as UpdateState.Available).info
                             UpdateBanner(
-                                info = (updateState as UpdateState.Available).info,
-                                onUpdate = { updateViewModel.startDownload((updateState as UpdateState.Available).info) },
+                                info = availableInfo,
+                                onUpdate = { updateViewModel.startDownload(availableInfo, forceFullApk = false) },
+                                onDownloadFullApk = { updateViewModel.startDownload(availableInfo, forceFullApk = true) },
                                 onDismiss = { updateViewModel.dismissBanner() }
                             )
                         }
                     }
 
-                    // Progress Sheet for non-mandatory (mandatory has it built-in)
-                    if (updateState is UpdateState.Downloading || updateState is UpdateState.Installing || updateState is UpdateState.ReadyToInstall || updateState is UpdateState.Failed) {
+                    // Progress Sheet for non-mandatory updates
+                    val isProgressState = updateState is UpdateState.Downloading ||
+                            updateState is UpdateState.Processing ||
+                            updateState is UpdateState.Applying ||
+                            updateState is UpdateState.Verifying ||
+                            updateState is UpdateState.Installing ||
+                            updateState is UpdateState.ReadyToInstall ||
+                            updateState is UpdateState.Failed
+
+                    if (isProgressState) {
                         val isMandatory = when (val s = updateState) {
                             is UpdateState.Downloading -> s.info.mandatory
+                            is UpdateState.Processing -> s.info.mandatory
+                            is UpdateState.Applying -> s.info.mandatory
+                            is UpdateState.Verifying -> s.info.mandatory
                             is UpdateState.Installing -> s.info.mandatory
                             is UpdateState.ReadyToInstall -> s.info.mandatory
                             else -> false
@@ -564,6 +577,9 @@ class MainActivity : BaseAppCompatActivity() {
                             Box(Modifier.align(androidx.compose.ui.Alignment.BottomCenter)) {
                                 val info = when (val s = updateState) {
                                     is UpdateState.Downloading -> s.info
+                                    is UpdateState.Processing -> s.info
+                                    is UpdateState.Applying -> s.info
+                                    is UpdateState.Verifying -> s.info
                                     is UpdateState.Installing -> s.info
                                     is UpdateState.ReadyToInstall -> s.info
                                     is UpdateState.Failed -> s.info
@@ -573,9 +589,10 @@ class MainActivity : BaseAppCompatActivity() {
                                     UpdateProgressSheet(
                                         state = updateState,
                                         info = info,
-                                        onInstall = { updateViewModel.install(it, this@MainActivity, info.versionCode) },
+                                        onInstall = { updateViewModel.install(it, this@MainActivity, info.versionCode, info.versionName) },
                                         onCancel = { updateViewModel.cancelDownload(info) },
-                                        onRetry = { updateViewModel.startDownload(info) }
+                                        onRetry = { updateViewModel.startDownload(info, forceFullApk = false) },
+                                        onDownloadFullApk = { updateViewModel.startDownload(info, forceFullApk = true) }
                                     )
                                 }
                             }
@@ -586,6 +603,9 @@ class MainActivity : BaseAppCompatActivity() {
                     val mandatoryInfo = when (val s = updateState) {
                         is UpdateState.Available -> if (s.info.mandatory) s.info else null
                         is UpdateState.Downloading -> if (s.info.mandatory) s.info else null
+                        is UpdateState.Processing -> if (s.info.mandatory) s.info else null
+                        is UpdateState.Applying -> if (s.info.mandatory) s.info else null
+                        is UpdateState.Verifying -> if (s.info.mandatory) s.info else null
                         is UpdateState.Installing -> if (s.info.mandatory) s.info else null
                         is UpdateState.ReadyToInstall -> if (s.info.mandatory) s.info else null
                         else -> null
@@ -594,8 +614,8 @@ class MainActivity : BaseAppCompatActivity() {
                         MandatoryUpdateScreen(
                             info = mandatoryInfo,
                             state = updateState,
-                            onUpdate = { updateViewModel.startDownload(mandatoryInfo) },
-                            onInstall = { updateViewModel.install(it, this@MainActivity, mandatoryInfo.versionCode) }
+                            onUpdate = { updateViewModel.startDownload(mandatoryInfo, forceFullApk = false) },
+                            onInstall = { updateViewModel.install(it, this@MainActivity, mandatoryInfo.versionCode, mandatoryInfo.versionName) }
                         )
                     }
                     

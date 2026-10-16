@@ -145,11 +145,10 @@ fun AutoUpdaterScreen(
                     doDownloadAndInstall(payload)
                 } catch (e: Exception) {
                     android.util.Log.e("UPDATE", "Download/Install failed", e)
-                    if (payload is com.modulamobile.updater.DownloadPayload.Patch) {
+                    if (com.modulamobile.updater.UpdateConfig.ALLOW_AUTO_FULL_FALLBACK && payload is com.modulamobile.updater.DownloadPayload.Patch) {
                         android.util.Log.d("UPDATE", "[UPDATE] PATCH FAILED: ${e.message}")
-                        android.util.Log.d("UPDATE", "[UPDATE] Falling back to FULL APK")
+                        android.util.Log.d("UPDATE", "[UPDATE] Explicit policy allows fallback to FULL APK")
                         
-                        // Fallback logic
                         payload = com.modulamobile.updater.DownloadPayload.FullApk(
                             url = info.apkUrl,
                             sizeBytes = info.apkSizeBytes,
@@ -201,16 +200,27 @@ fun AutoUpdaterScreen(
 }
 
 private fun installApk(context: Context, apkFile: File) {
-    val intent = Intent(Intent.ACTION_VIEW)
-    intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION
-    
     val uri = FileProvider.getUriForFile(
         context,
-        "${context.packageName}.provider",
+        "${context.packageName}.update.provider",
         apkFile
     )
     
-    intent.setDataAndType(uri, "application/vnd.android.package-archive")
+    val intent = Intent(Intent.ACTION_VIEW).apply {
+        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION
+        setDataAndType(uri, "application/vnd.android.package-archive")
+    }
+
+    val resolveActivities = context.packageManager.queryIntentActivities(intent, 0)
+    val installerPackage = resolveActivities
+        .map { it.activityInfo.packageName }
+        .firstOrNull { it != context.packageName && (it.contains("packageinstaller") || it == "com.google.android.packageinstaller" || it == "com.android.packageinstaller") }
+        ?: resolveActivities.map { it.activityInfo.packageName }.firstOrNull { it != context.packageName }
+
+    if (installerPackage != null) {
+        intent.setPackage(installerPackage)
+    }
+    
     context.startActivity(intent)
 }
 

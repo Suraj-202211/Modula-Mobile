@@ -21,7 +21,7 @@ package com.movtery.zalithlauncher.path
 import com.movtery.zalithlauncher.BuildConfig
 import com.movtery.zalithlauncher.info.InfoDistributor
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
+import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.defaultRequest
@@ -60,7 +60,7 @@ val GLOBAL_JSON = Json {
     coerceInputValues = true
 }
 
-val GLOBAL_CLIENT = HttpClient(CIO) {
+val GLOBAL_CLIENT = HttpClient(OkHttp) {
     install(HttpTimeout) {
         requestTimeoutMillis = TIME_OUT
     }

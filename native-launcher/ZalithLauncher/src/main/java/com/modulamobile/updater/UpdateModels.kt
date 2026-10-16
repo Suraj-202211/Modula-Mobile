@@ -5,6 +5,39 @@ import kotlinx.serialization.Serializable
 import java.io.File
 
 @Serializable
+enum class ReleaseChannel(val id: String) {
+    @SerialName("stable")
+    STABLE("stable"),
+    @SerialName("beta")
+    BETA("beta"),
+    @SerialName("nightly")
+    NIGHTLY("nightly");
+
+    companion object {
+        fun fromString(value: String?): ReleaseChannel {
+            return entries.firstOrNull { it.id.equals(value, ignoreCase = true) } ?: STABLE
+        }
+    }
+}
+
+enum class OtaErrorCode(val code: String, val userMessage: String) {
+    NO_NETWORK("NO_NETWORK", "No internet connection."),
+    HTTP_ERROR("HTTP_ERROR", "Failed to communicate with update server."),
+    METADATA_INVALID("METADATA_INVALID", "Invalid update metadata received."),
+    PATCH_NOT_FOUND("PATCH_NOT_FOUND", "Patch asset not found on server."),
+    SOURCE_HASH_MISMATCH("SOURCE_HASH_MISMATCH", "Installed app hash does not match patch source."),
+    PATCH_HASH_MISMATCH("PATCH_HASH_MISMATCH", "Downloaded patch integrity verification failed."),
+    BSPATCH_FAILED("BSPATCH_FAILED", "Failed to apply delta patch."),
+    INTERMEDIATE_HASH_MISMATCH("INTERMEDIATE_HASH_MISMATCH", "Intermediate update step hash mismatch."),
+    FINAL_HASH_MISMATCH("FINAL_HASH_MISMATCH", "Target APK integrity verification failed."),
+    SIGNATURE_MISMATCH("SIGNATURE_MISMATCH", "Target APK signature does not match installed application."),
+    INSUFFICIENT_STORAGE("INSUFFICIENT_STORAGE", "Insufficient storage space to download or process update."),
+    INSTALL_PERMISSION_REQUIRED("INSTALL_PERMISSION_REQUIRED", "Permission required to install unknown applications."),
+    INSTALL_FAILED("INSTALL_FAILED", "Package installer reported failure or was cancelled."),
+    VERSION_MISMATCH("VERSION_MISMATCH", "Target version does not match installed outcome.")
+}
+
+@Serializable
 data class PatchEntry(
     @SerialName("fromVersionCode")
     val fromVersionCode: Int,
@@ -24,6 +57,8 @@ data class PatchEntry(
 
 @Serializable
 data class PatchIndex(
+    @SerialName("schemaVersion")
+    val schemaVersion: Int = 1,
     @SerialName("patches")
     val patches: List<PatchEntry> = emptyList()
 )
@@ -38,6 +73,8 @@ data class UpdateInfo(
     val releaseNotes: List<String>,
     @SerialName("mandatory")
     val mandatory: Boolean = false,
+    @SerialName("channel")
+    val channel: String = "stable",
     @SerialName("apkUrl")
     val apkUrl: String,
     @SerialName("apkSizeBytes")
@@ -133,25 +170,31 @@ sealed class UpdateState {
         val currentStep: Int = 1,
         val totalSteps: Int = 1
     ) : UpdateState()
+    data class Processing(
+        val info: UpdateInfo,
+        val statusMessage: String = "Applying update...",
+        val currentStep: Int = 1,
+        val totalSteps: Int = 1
+    ) : UpdateState()
     data class Verifying(
         val info: UpdateInfo,
         val statusMessage: String = "Verifying update...",
         val currentStep: Int = 1,
         val totalSteps: Int = 1
     ) : UpdateState()
-    data class Installing(
-        val info: UpdateInfo
-    ) : UpdateState()
     data class ReadyToInstall(
         val info: UpdateInfo,
         val apkFile: File
     ) : UpdateState()
-    data class Failed(
-        val info: UpdateInfo?,
-        val message: String
+    data class Installing(
+        val info: UpdateInfo
     ) : UpdateState()
     data class Success(
         val installedVersionCode: Int
     ) : UpdateState()
+    data class Failed(
+        val info: UpdateInfo?,
+        val message: String,
+        val errorCode: OtaErrorCode? = null
+    ) : UpdateState()
 }
-

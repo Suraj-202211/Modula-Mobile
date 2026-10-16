@@ -25,8 +25,24 @@ object PatchGraph {
         }
     }
 
+    private data class CostKey(
+        val versionCode: Int,
+        val sha256: String
+    )
+
+    private data class CostRecord(
+        val cost: Long,
+        val hopCount: Int
+    )
+
     /**
      * Finds the shortest (cheapest) cryptographic patch path from [installedVersionCode] to [targetVersionCode].
+     *
+     * Optimization:
+     * - Primary: lowest total patch download bytes
+     * - Secondary: fewest hops
+     * - Unlimited hops (no artificial MAX_PATCHES limit)
+     * - Cryptographic continuity strictly enforced
      *
      * @return PathResult if a valid cryptographic path exists, null otherwise.
      */
@@ -48,7 +64,7 @@ object PatchGraph {
             return null
         }
 
-        // Build adjacency list indexed by fromVersionCode
+        // Filter valid patches
         val validPatches = patches.filter { p ->
             p.patchSizeBytes > 0 &&
                     p.patchUrl.isNotBlank() &&
@@ -64,8 +80,7 @@ object PatchGraph {
 
         // Dijkstra PriorityQueue
         val pq = PriorityQueue<SearchNode>()
-        // Track best cost to reach (versionCode, targetSha256)
-        val bestCost = mutableMapOf<Pair<Int, String>, Long>()
+        val bestCost = mutableMapOf<CostKey, CostRecord>()
 
         // Initial outgoing edges from installedVersionCode
         val initialEdges = adj[installedVersionCode] ?: emptyList()
@@ -74,18 +89,22 @@ object PatchGraph {
                 Log.d(TAG, "[$TAG] Edge ${edge.fromVersionCode} -> ${edge.toVersionCode} rejected: source SHA mismatch (apk=$installedApkSha, patch=${edge.sourceSha256})")
                 continue
             }
-            val key = Pair(edge.toVersionCode, edge.targetSha256.lowercase())
-            bestCost[key] = edge.patchSizeBytes
-            pq.add(
-                SearchNode(
-                    versionCode = edge.toVersionCode,
-                    currentSha = edge.targetSha256,
-                    totalCost = edge.patchSizeBytes,
-                    hopCount = 1,
-                    path = listOf(edge)
+            val key = CostKey(edge.toVersionCode, edge.targetSha256.lowercase())
+            val prev = bestCost[key]
+            val isBetter = prev == null || edge.patchSizeBytes < prev.cost || (edge.patchSizeBytes == prev.cost && 1 < prev.hopCount)
+            if (isBetter) {
+                bestCost[key] = CostRecord(edge.patchSizeBytes, 1)
+                pq.add(
+                    SearchNode(
+                        versionCode = edge.toVersionCode,
+                        currentSha = edge.targetSha256,
+                        totalCost = edge.patchSizeBytes,
+                        hopCount = 1,
+                        path = listOf(edge)
+                    )
                 )
-            )
-            Log.d(TAG, "[$TAG] Initial candidate edge: ${edge.fromVersionCode} -> ${edge.toVersionCode} (${edge.patchSizeBytes} bytes)")
+                Log.d(TAG, "[$TAG] Initial candidate edge: ${edge.fromVersionCode} -> ${edge.toVersionCode} (${edge.patchSizeBytes} bytes)")
+            }
         }
 
         var optimalResult: PathResult? = null
@@ -103,9 +122,11 @@ object PatchGraph {
                 break
             }
 
-            val recordedBest = bestCost[Pair(current.versionCode, current.currentSha.lowercase())]
-            if (recordedBest != null && current.totalCost > recordedBest) {
-                continue
+            val recorded = bestCost[CostKey(current.versionCode, current.currentSha.lowercase())]
+            if (recorded != null) {
+                if (current.totalCost > recorded.cost || (current.totalCost == recorded.cost && current.hopCount > recorded.hopCount)) {
+                    continue
+                }
             }
 
             val nextEdges = adj[current.versionCode] ?: emptyList()
@@ -116,22 +137,25 @@ object PatchGraph {
                 }
 
                 val newCost = current.totalCost + nextEdge.patchSizeBytes
-                val nextKey = Pair(nextEdge.toVersionCode, nextEdge.targetSha256.lowercase())
-                val prevBest = bestCost[nextKey]
+                val newHops = current.hopCount + 1
+                val nextKey = CostKey(nextEdge.toVersionCode, nextEdge.targetSha256.lowercase())
+                val prev = bestCost[nextKey]
 
-                if (prevBest == null || newCost < prevBest) {
-                    bestCost[nextKey] = newCost
+                val isBetter = prev == null || newCost < prev.cost || (newCost == prev.cost && newHops < prev.hopCount)
+
+                if (isBetter) {
+                    bestCost[nextKey] = CostRecord(newCost, newHops)
                     val newPath = current.path + nextEdge
                     pq.add(
                         SearchNode(
                             versionCode = nextEdge.toVersionCode,
                             currentSha = nextEdge.targetSha256,
                             totalCost = newCost,
-                            hopCount = current.hopCount + 1,
+                            hopCount = newHops,
                             path = newPath
                         )
                     )
-                    Log.d(TAG, "[$TAG] Explored path: ${newPath.joinToString(" -> ") { "${it.fromVersionCode}->${it.toVersionCode}" }} (cost: $newCost bytes)")
+                    Log.d(TAG, "[$TAG] Explored path: ${newPath.joinToString(" -> ") { "${it.fromVersionCode}->${it.toVersionCode}" }} (cost: $newCost bytes, hops: $newHops)")
                 }
             }
         }
@@ -139,7 +163,7 @@ object PatchGraph {
         if (optimalResult != null) {
             val chainStr = optimalResult.path.joinToString(" -> ") { "${it.fromVersionCode} -> ${it.toVersionCode}" }
             Log.d(TAG, "[$TAG] Selected chain: $chainStr")
-            Log.d(TAG, "[$TAG] Total patch size: ${optimalResult.totalBytes} bytes (${optimalResult.totalBytes / 1024 / 1024} MB)")
+            Log.d(TAG, "[$TAG] Total patch size: ${optimalResult.totalBytes} bytes (${optimalResult.totalBytes / 1024 / 1024} MB, ${optimalResult.path.size} hops)")
         } else {
             Log.d(TAG, "[$TAG] No valid patch chain found from $installedVersionCode to $targetVersionCode")
         }

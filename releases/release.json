@@ -1,0 +1,126 @@
+{
+  "code": 26,
+  "version": "1.0.26",
+  "channel": "stable",
+  "schemaVersion": 1,
+  "created_at": "2026-10-13T12:00:00Z",
+  "files": [
+    {
+      "file_name": "ModulaMobile.apk",
+      "uri": "https://github.com/Suraj-202211/Modula-Mobile/releases/download/v1.0.26/ModulaMobile.apk",
+      "arch": "all",
+      "size": 229304609,
+      "apk_sha256": "2897bc9f1aa513b4bca67b34cd30c847bcf3c54e2e346b76f03f172ac8dc2a86",
+      "patch_uri": "https://github.com/Suraj-202211/Modula-Mobile/releases/download/v1.0.26/patch-1.0.24-to-1.0.26.patch",
+      "patch_size": 5070697,
+      "patch_sha256": "00a2e73a32852b387ae2ff3f3100de5ca9fe887711abc0f4b9dc944205fbc66a",
+      "patch_from_version_code": 24,
+      "patch_from_sha256": "a33be8086cb4eb7c6a0d93d19dc21513716df136a79fa3522ae2c6d95c84599c",
+      "patch_to_version_code": 26,
+      "patch_to_sha256": "2897bc9f1aa513b4bca67b34cd30c847bcf3c54e2e346b76f03f172ac8dc2a86"
+    }
+  ],
+  "patch_index": {
+    "schemaVersion": 1,
+    "targetVersionCode": 26,
+    "targetApkSha256": "2897bc9f1aa513b4bca67b34cd30c847bcf3c54e2e346b76f03f172ac8dc2a86",
+    "channel": "stable",
+    "patches": [
+      {
+        "fromVersionCode": 21,
+        "fromVersionName": "1.0.21",
+        "fromSha256": "1ae56d0b4af600ab3fb500a8b38cadabfbd57de402131ef8221bb8539b73bebc",
+        "sourceSha256": "1ae56d0b4af600ab3fb500a8b38cadabfbd57de402131ef8221bb8539b73bebc",
+        "toVersionCode": 22,
+        "toVersionName": "1.0.22",
+        "toSha256": "bf7960c3e86e7a50e64ed4ccd8cf2c7587853dd199c3232126d759ed5746d6cf",
+        "targetSha256": "bf7960c3e86e7a50e64ed4ccd8cf2c7587853dd199c3232126d759ed5746d6cf",
+        "patchUri": "https://github.com/Suraj-202211/Modula-Mobile/releases/download/v1.0.26/patch-1.0.21-to-1.0.22.patch",
+        "patchUrl": "https://github.com/Suraj-202211/Modula-Mobile/releases/download/v1.0.26/patch-1.0.21-to-1.0.22.patch",
+        "patchSize": 5867125,
+        "patchSizeBytes": 5867125,
+        "patchSha256": "5d757490156a816da5ca52f08b7a3a35967c8ec7920ebc5feec3f768c37beb71"
+      },
+      {
+        "fromVersionCode": 22,
+        "fromVersionName": "1.0.22",
+        "fromSha256": "bf7960c3e86e7a50e64ed4ccd8cf2c7587853dd199c3232126d759ed5746d6cf",
+        "sourceSha256": "bf7960c3e86e7a50e64ed4ccd8cf2c7587853dd199c3232126d759ed5746d6cf",
+        "toVersionCode": 23,
+        "toVersionName": "1.0.23",
+        "toSha256": "9e2b2b37c60dbede23c48668c7c4d841ed6b856f2afa5fdfd6834f35f10cc231",
+        "targetSha256": "9e2b2b37c60dbede23c48668c7c4d841ed6b856f2afa5fdfd6834f35f10cc231",
+        "patchUri": "https://github.com/Suraj-202211/Modula-Mobile/releases/download/v1.0.26/patch-1.0.22-to-1.0.23.patch",
+        "patchUrl": "https://github.com/Suraj-202211/Modula-Mobile/releases/download/v1.0.26/patch-1.0.22-to-1.0.23.patch",
+        "patchSize": 5676094,
+        "patchSizeBytes": 5676094,
+        "patchSha256": "cab7583d53763e458b41d2a611380e6a6d332ecbcfe697f3547ecd85e222ec30"
+      },
+      {
+        "fromVersionCode": 23,
+        "fromVersionName": "1.0.23",
+        "fromSha256": "9e2b2b37c60dbede23c48668c7c4d841ed6b856f2afa5fdfd6834f35f10cc231",
+        "sourceSha256": "9e2b2b37c60dbede23c48668c7c4d841ed6b856f2afa5fdfd6834f35f10cc231",
+        "toVersionCode": 24,
+        "toVersionName": "1.0.24",
+        "toSha256": "a33be8086cb4eb7c6a0d93d19dc21513716df136a79fa3522ae2c6d95c84599c",
+        "targetSha256": "a33be8086cb4eb7c6a0d93d19dc21513716df136a79fa3522ae2c6d95c84599c",
+        "patchUri": "https://github.com/Suraj-202211/Modula-Mobile/releases/download/v1.0.26/patch-1.0.23-to-1.0.24.patch",
+        "patchUrl": "https://github.com/Suraj-202211/Modula-Mobile/releases/download/v1.0.26/patch-1.0.23-to-1.0.24.patch",
+        "patchSize": 6005541,
+        "patchSizeBytes": 6005541,
+        "patchSha256": "4ea3ec8c787ffa5a6f0a4d2c27fea275aeb132bc606f6e9f7945a73f3e80bc82"
+      },
+      {
+        "fromVersionCode": 21,
+        "fromVersionName": "1.0.21",
+        "fromSha256": "1ae56d0b4af600ab3fb500a8b38cadabfbd57de402131ef8221bb8539b73bebc",
+        "sourceSha256": "1ae56d0b4af600ab3fb500a8b38cadabfbd57de402131ef8221bb8539b73bebc",
+        "toVersionCode": 24,
+        "toVersionName": "1.0.24",
+        "toSha256": "a33be8086cb4eb7c6a0d93d19dc21513716df136a79fa3522ae2c6d95c84599c",
+        "targetSha256": "a33be8086cb4eb7c6a0d93d19dc21513716df136a79fa3522ae2c6d95c84599c",
+        "patchUri": "https://github.com/Suraj-202211/Modula-Mobile/releases/download/v1.0.26/patch-1.0.21-to-1.0.24.patch",
+        "patchUrl": "https://github.com/Suraj-202211/Modula-Mobile/releases/download/v1.0.26/patch-1.0.21-to-1.0.24.patch",
+        "patchSize": 5848290,
+        "patchSizeBytes": 5848290,
+        "patchSha256": "36f74d0800b91e2d86bc6fd60ba09b8c4af911a1b6fd5bdd8ddbb249c1a5e7bc"
+      },
+      {
+        "fromVersionCode": 22,
+        "fromVersionName": "1.0.22",
+        "fromSha256": "bf7960c3e86e7a50e64ed4ccd8cf2c7587853dd199c3232126d759ed5746d6cf",
+        "sourceSha256": "bf7960c3e86e7a50e64ed4ccd8cf2c7587853dd199c3232126d759ed5746d6cf",
+        "toVersionCode": 24,
+        "toVersionName": "1.0.24",
+        "toSha256": "a33be8086cb4eb7c6a0d93d19dc21513716df136a79fa3522ae2c6d95c84599c",
+        "targetSha256": "a33be8086cb4eb7c6a0d93d19dc21513716df136a79fa3522ae2c6d95c84599c",
+        "patchUri": "https://github.com/Suraj-202211/Modula-Mobile/releases/download/v1.0.26/patch-1.0.22-to-1.0.24.patch",
+        "patchUrl": "https://github.com/Suraj-202211/Modula-Mobile/releases/download/v1.0.26/patch-1.0.22-to-1.0.24.patch",
+        "patchSize": 4399654,
+        "patchSizeBytes": 4399654,
+        "patchSha256": "85b5ff28de231562de6c63cddfe7554cbe245a612b828522f7be9b062af2f99c"
+      },
+      {
+        "fromVersionCode": 24,
+        "fromVersionName": "1.0.24",
+        "fromSha256": "a33be8086cb4eb7c6a0d93d19dc21513716df136a79fa3522ae2c6d95c84599c",
+        "sourceSha256": "a33be8086cb4eb7c6a0d93d19dc21513716df136a79fa3522ae2c6d95c84599c",
+        "toVersionCode": 26,
+        "toVersionName": "1.0.26",
+        "toSha256": "2897bc9f1aa513b4bca67b34cd30c847bcf3c54e2e346b76f03f172ac8dc2a86",
+        "targetSha256": "2897bc9f1aa513b4bca67b34cd30c847bcf3c54e2e346b76f03f172ac8dc2a86",
+        "patchUri": "https://github.com/Suraj-202211/Modula-Mobile/releases/download/v1.0.26/patch-1.0.24-to-1.0.26.patch",
+        "patchUrl": "https://github.com/Suraj-202211/Modula-Mobile/releases/download/v1.0.26/patch-1.0.24-to-1.0.26.patch",
+        "patchSize": 5070697,
+        "patchSizeBytes": 5070697,
+        "patchSha256": "00a2e73a32852b387ae2ff3f3100de5ca9fe887711abc0f4b9dc944205fbc66a"
+      }
+    ]
+  },
+  "default_body": {
+    "language": "en",
+    "markdown": "# Modula Mobile v1.0.26\n\n* Production delta-update and chained-patch release\n* Bandwidth-optimized multi-hop delivery\n* Dynamic PackageManager version verification\n* Zero-downtime background staging"
+  },
+  "bodies": []
+}

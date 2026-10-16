@@ -124,6 +124,72 @@ fun SettingsScreen(navController: NavHostController, updateViewModel: UpdateView
                     label = "CHECK FOR UPDATES",
                     modifier = Modifier.fillMaxWidth()
                 )
+                
+                Spacer(Modifier.height(8.dp))
+
+                var showHistoryDialog by remember { mutableStateOf(false) }
+                val context = androidx.compose.ui.platform.LocalContext.current
+                val installedCode = remember { com.modulamobile.updater.UpdateChecker.getInstalledVersionCode(context) }
+                val installedName = remember { com.modulamobile.updater.UpdateChecker.getInstalledVersionName(context) }
+
+                FluxButton(
+                    onClick = { showHistoryDialog = true },
+                    variant = FluxButtonVariant.GHOST,
+                    label = "VERSION HISTORY",
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                if (showHistoryDialog) {
+                    val updateState by updateViewModel.state.collectAsState()
+                    val availableInfo = (updateState as? com.modulamobile.updater.UpdateState.Available)?.info
+                    
+                    val historyItems = remember(availableInfo) {
+                        val items = mutableListOf<com.modulamobile.ui.update.ReleaseHistoryItem>()
+                        if (availableInfo != null) {
+                            items.add(
+                                com.modulamobile.ui.update.ReleaseHistoryItem(
+                                    versionName = availableInfo.versionName,
+                                    versionCode = availableInfo.versionCode,
+                                    releaseDate = availableInfo.releaseDate.ifBlank { "Latest Release" },
+                                    releaseNotes = availableInfo.releaseNotes,
+                                    apkSize = availableInfo.apkSizeBytes,
+                                    isLatest = true
+                                )
+                            )
+                        }
+                        if (items.none { it.versionCode == installedCode }) {
+                            items.add(
+                                com.modulamobile.ui.update.ReleaseHistoryItem(
+                                    versionName = installedName,
+                                    versionCode = installedCode,
+                                    releaseDate = "Current Installation",
+                                    releaseNotes = listOf("Currently running version"),
+                                    apkSize = 0L,
+                                    isLatest = false
+                                )
+                            )
+                        }
+                        items
+                    }
+
+                    com.modulamobile.ui.update.ReleaseHistoryDialog(
+                        releases = historyItems,
+                        installedVersionCode = installedCode,
+                        onInstallLatest = {
+                            if (availableInfo != null) {
+                                updateViewModel.startDownload(availableInfo)
+                                showHistoryDialog = false
+                            }
+                        },
+                        onInstallSelected = { item ->
+                            if (availableInfo != null && item.versionCode == availableInfo.versionCode) {
+                                updateViewModel.startDownload(availableInfo)
+                                showHistoryDialog = false
+                            }
+                        },
+                        onDismissRequest = { showHistoryDialog = false }
+                    )
+                }
             }
 
             Spacer(Modifier.height(32.dp))

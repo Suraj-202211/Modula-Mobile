@@ -3,13 +3,11 @@ package com.modulamobile.updater
 import android.content.Context
 import android.os.Build
 import android.os.StatFs
-import android.util.Base64
 import android.util.Log
 import com.movtery.zalithlauncher.BuildConfig
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
-import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -33,7 +31,7 @@ class UpdateChecker @Inject constructor(
                 Log.d(TAG, "[UPDATE] Starting update check")
                 
                 // Fetch raw release.json directly
-                val response = httpClient.get("https://github.com/Suraj-202211/Modula-Mobile/releases/latest/download/release.json")
+                val response = httpClient.get(UpdateConfig.LATEST_RELEASE_URL)
 
                 if (response.status.value != 200) {
                     Log.e(TAG, "[UPDATE] HTTP ${response.status.value}")
@@ -47,19 +45,24 @@ class UpdateChecker @Inject constructor(
                 val remoteData = json.decodeFromString<com.movtery.zalithlauncher.upgrade.RemoteData>(jsonString)
                 val file = remoteData.files.firstOrNull() ?: return@withContext null
                 
-                // Fetch patches.json as authoritative historical patch index
-                val patchesList = try {
-                    val patchResp = httpClient.get("https://github.com/Suraj-202211/Modula-Mobile/releases/latest/download/patches.json")
-                    if (patchResp.status.value == 200) {
-                        val patchJsonStr = patchResp.bodyAsText()
-                        json.decodeFromString<PatchIndex>(patchJsonStr).patches
-                    } else {
-                        Log.d(TAG, "[UPDATE] patches.json returned HTTP ${patchResp.status.value}")
+                // Fetch patches.json as authoritative historical patch index, or use embedded patch_index
+                val patchesList = if (!remoteData.patchIndex?.patches.isNullOrEmpty()) {
+                    Log.d(TAG, "[UPDATE] Using embedded patch_index from release manifest with ${remoteData.patchIndex?.patches?.size} patches")
+                    remoteData.patchIndex!!.patches
+                } else {
+                    try {
+                        val patchResp = httpClient.get(UpdateConfig.LATEST_PATCHES_URL)
+                        if (patchResp.status.value == 200) {
+                            val patchJsonStr = patchResp.bodyAsText()
+                            json.decodeFromString<PatchIndex>(patchJsonStr).patches
+                        } else {
+                            Log.d(TAG, "[UPDATE] patches.json returned HTTP ${patchResp.status.value}")
+                            emptyList()
+                        }
+                    } catch (e: Exception) {
+                        Log.d(TAG, "[UPDATE] patches.json not available: ${e.message}")
                         emptyList()
                     }
-                } catch (e: Exception) {
-                    Log.d(TAG, "[UPDATE] patches.json not available: ${e.message}")
-                    emptyList()
                 }
 
                 // Map to UpdateInfo
@@ -113,10 +116,23 @@ class UpdateChecker @Inject constructor(
             }
         }
 
+    fun calculateRequiredStorage(payload: DownloadPayload, fullApkSize: Long): Long {
+        val stagingOverhead = (fullApkSize * 1.5).toLong()
+        return when (payload) {
+            is DownloadPayload.FullApk -> fullApkSize * 2
+            is DownloadPayload.Patch -> payload.sizeBytes + stagingOverhead
+            is DownloadPayload.PatchChain -> (payload.patches.maxOfOrNull { it.patchSizeBytes } ?: 0L) + stagingOverhead
+        }
+    }
+
     fun hasEnoughStorage(requiredBytes: Long): Boolean {
         val stat = StatFs(context.filesDir.path)
         val available = stat.availableBlocksLong * stat.blockSizeLong
         return available > requiredBytes
+    }
+
+    fun hasEnoughStorageForPayload(payload: DownloadPayload, fullApkSize: Long): Boolean {
+        return hasEnoughStorage(calculateRequiredStorage(payload, fullApkSize))
     }
 
     fun canInstallPackages(): Boolean {

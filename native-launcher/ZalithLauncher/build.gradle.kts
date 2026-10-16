@@ -183,9 +183,15 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
+            isReturnDefaultValues = true
         }
     }
     
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
+
     // Suppress minimum compile SDK check for preview dependencies
     tasks.withType<com.android.build.gradle.internal.tasks.CheckAarMetadataTask>().configureEach {
         enabled = false

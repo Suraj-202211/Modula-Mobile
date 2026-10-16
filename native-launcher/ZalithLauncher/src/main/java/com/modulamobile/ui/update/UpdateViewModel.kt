@@ -1,31 +1,37 @@
 package com.modulamobile.ui.update
 
 import android.app.Activity
+import android.content.Context
+import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.modulamobile.network.RemoteConfig
+import com.modulamobile.network.RemoteConfigManager
 import com.modulamobile.updater.ApkDownloader
 import com.modulamobile.updater.ApkInstaller
+import com.modulamobile.updater.DownloadPayload
+import com.modulamobile.updater.OtaErrorCode
+import com.modulamobile.updater.PayloadSelector
+import com.modulamobile.updater.PendingInstallResult
 import com.modulamobile.updater.UpdateChecker
+import com.modulamobile.updater.UpdateConfig
 import com.modulamobile.updater.UpdateInfo
 import com.modulamobile.updater.UpdateState
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.io.File
 import javax.inject.Inject
-
-import com.modulamobile.network.RemoteConfigManager
-import com.modulamobile.network.RemoteConfig
 
 @HiltViewModel
 class UpdateViewModel @Inject constructor(
@@ -34,7 +40,7 @@ class UpdateViewModel @Inject constructor(
     private val installer: ApkInstaller,
     private val dataStore: DataStore<Preferences>,
     private val remoteConfigManager: RemoteConfigManager,
-    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context
+    @ApplicationContext private val context: Context
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<UpdateState>(UpdateState.Idle)
@@ -51,38 +57,35 @@ class UpdateViewModel @Inject constructor(
     val targetVersionKey = intPreferencesKey("target_update_version")
 
     init {
+        // Detect pending installation outcome upon ViewModel / Application startup
         viewModelScope.launch {
-            val targetVersion = dataStore.data.first()[targetVersionKey] ?: 0
-            if (targetVersion > 0) {
-                val pm = context.packageManager
-                val installedVersionCode = try {
-                    val pkgInfo = pm.getPackageInfo(context.packageName, 0)
-                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
-                        pkgInfo.longVersionCode.toInt()
-                    } else {
-                        @Suppress("DEPRECATION")
-                        pkgInfo.versionCode
+            when (val result = installer.checkPendingInstallResult()) {
+                is PendingInstallResult.Success -> {
+                    Log.d("OTA-INSTALL", "[OTA-INSTALL] Confirmed successful installation of version code ${result.installedVersionCode}")
+                    _state.value = UpdateState.Success(result.installedVersionCode)
+                }
+                is PendingInstallResult.Failed -> {
+                    Log.d("OTA-INSTALL", "[OTA-INSTALL] Installation not completed. Target: ${result.targetVersionCode}, Installed: ${result.installedVersionCode}")
+                    _state.value = UpdateState.Failed(null, "App update cancelled or failed to install.", OtaErrorCode.INSTALL_FAILED)
+                }
+                is PendingInstallResult.None -> {
+                    // Check fallback DataStore entry if present
+                    val targetVersion = dataStore.data.first()[targetVersionKey] ?: 0
+                    if (targetVersion > 0) {
+                        val currentCode = UpdateChecker.getInstalledVersionCode(context)
+                        if (currentCode >= targetVersion) {
+                            _state.value = UpdateState.Success(currentCode)
+                        } else {
+                            _state.value = UpdateState.Failed(null, "App update cancelled or failed to install.", OtaErrorCode.INSTALL_FAILED)
+                        }
+                        dataStore.edit { it.remove(targetVersionKey) }
                     }
-                } catch (e: Exception) {
-                    -1
                 }
-
-                if (installedVersionCode >= targetVersion) {
-                    // Update success!
-                    _state.value = UpdateState.Success(installedVersionCode)
-                } else if (installedVersionCode > 0) {
-                    // Update failed or was cancelled
-                    _state.value = UpdateState.Failed(null, "App update cancelled or failed to install.")
-                }
-                
-                // Clear the target
-                dataStore.edit { it.remove(targetVersionKey) }
             }
         }
     }
 
     fun checkSilently(force: Boolean = false) {
-
         viewModelScope.launch {
             val now = System.currentTimeMillis()
             if (!force && now - lastCheckTime < 10 * 60 * 1000L) {
@@ -92,10 +95,10 @@ class UpdateViewModel @Inject constructor(
 
             try {
                 remoteConfigManager.fetchConfig()
-            } catch(e: Exception) {}
-            
+            } catch (_: Exception) {}
+
             try {
-                // Clear any legacy permanent skip in DataStore
+                // Clear any legacy skip setting
                 dataStore.edit { prefs ->
                     prefs.remove(intPreferencesKey("skipped_version"))
                 }
@@ -103,11 +106,17 @@ class UpdateViewModel @Inject constructor(
                 val info = checker.checkForUpdate()
 
                 if (info != null) {
-                    _isBannerDismissed.value = false
-                    _state.value = UpdateState.Available(info)
+                    val currentVersion = UpdateChecker.getInstalledVersionCode(context)
+                    if (info.versionCode > currentVersion) {
+                        _isBannerDismissed.value = false
+                        _state.value = UpdateState.Available(info)
+                    } else {
+                        // Already up to date, ensure no update banner is shown
+                        _state.value = UpdateState.UpToDate
+                    }
                 }
             } catch (e: Exception) {
-                // Silent fail
+                Log.d("OTA", "[OTA] Silent update check error: ${e.message}")
             }
         }
     }
@@ -118,7 +127,8 @@ class UpdateViewModel @Inject constructor(
             _isBannerDismissed.value = false
             lastCheckTime = System.currentTimeMillis()
             val info = checker.checkForUpdate()
-            _state.value = if (info != null) {
+            val currentVersion = UpdateChecker.getInstalledVersionCode(context)
+            _state.value = if (info != null && info.versionCode > currentVersion) {
                 UpdateState.Available(info)
             } else {
                 UpdateState.UpToDate
@@ -128,63 +138,87 @@ class UpdateViewModel @Inject constructor(
 
     private suspend fun downloadWithPayload(
         info: UpdateInfo,
-        payload: com.modulamobile.updater.DownloadPayload
+        payload: DownloadPayload
     ): File {
+        val totalSteps = if (payload is DownloadPayload.PatchChain) payload.patches.size else 1
         _state.value = UpdateState.Downloading(
             info = info,
             progress = 0f,
             downloadedMb = 0f,
             totalMb = payload.sizeBytes / 1024f / 1024f,
-            speedMbps = 0f
+            speedMbps = 0f,
+            currentStep = 1,
+            totalSteps = totalSteps
         )
 
         return downloader.download(
             info = info,
             payload = payload,
-            onStatus = { status ->
+            onStatus = { status, currentStep, steps ->
                 when (status) {
-                    "APPLYING" -> _state.value = UpdateState.Applying(info, "Processing update...")
-                    "VERIFYING" -> _state.value = UpdateState.Verifying(info, "Verifying update...")
+                    "DOWNLOADING" -> {
+                        // Progress reported via onProgress
+                    }
+                    "PROCESSING" -> {
+                        val msg = if (steps > 1) "Applying update (Patch $currentStep of $steps)..." else "Applying update..."
+                        _state.value = UpdateState.Processing(info, msg, currentStep, steps)
+                    }
+                    "VERIFYING" -> {
+                        val msg = if (steps > 1) "Verifying patch $currentStep of $steps..." else "Verifying update..."
+                        _state.value = UpdateState.Verifying(info, msg, currentStep, steps)
+                    }
                     else -> {}
                 }
             },
-            onProgress = { progress, dlMb, totalMb, speed ->
+            onProgress = { progress, dlMb, totalMb, speed, currentStep, steps ->
                 if (_state.value is UpdateState.Downloading) {
                     _state.value = UpdateState.Downloading(
                         info = info,
                         progress = progress,
                         downloadedMb = dlMb,
                         totalMb = totalMb,
-                        speedMbps = speed
+                        speedMbps = speed,
+                        currentStep = currentStep,
+                        totalSteps = steps
                     )
                 }
             }
         )
     }
 
-    fun startDownload(info: UpdateInfo) {
+    fun startDownload(info: UpdateInfo, forceFullApk: Boolean = false) {
         downloadJob = viewModelScope.launch {
             try {
-                if (!checker.hasEnoughStorage(info.apkSizeBytes)) {
+                val initialPayload = if (forceFullApk) {
+                    Log.d("OTA", "[OTA] User requested explicit FULL APK download")
+                    DownloadPayload.FullApk(
+                        url = info.apkUrl,
+                        sizeBytes = info.apkSizeBytes,
+                        sha256 = info.apkSha256,
+                        targetVersionCode = info.versionCode
+                    )
+                } else {
+                    PayloadSelector.selectPayload(context, info)
+                }
+
+                if (!checker.hasEnoughStorageForPayload(initialPayload, info.apkSizeBytes)) {
+                    val reqBytes = checker.calculateRequiredStorage(initialPayload, info.apkSizeBytes)
                     _state.value = UpdateState.Failed(
                         info,
-                        "Not enough storage.\nNeed ${info.apkSizeBytes / 1024 / 1024 * 2}MB free space."
+                        "Not enough storage. Need approximately ${reqBytes / 1024 / 1024}MB free space.",
+                        OtaErrorCode.INSUFFICIENT_STORAGE
                     )
                     return@launch
                 }
-
-                val initialPayload = com.modulamobile.updater.PayloadSelector.selectPayload(
-                    context, info
-                )
 
                 val apkFile = try {
                     downloadWithPayload(info, initialPayload)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    if (initialPayload !is com.modulamobile.updater.DownloadPayload.FullApk) {
-                        android.util.Log.w("UPDATE", "Delta patch failed (${e.message}), falling back to Full APK", e)
-                        val fullApkPayload = com.modulamobile.updater.DownloadPayload.FullApk(
+                    if (UpdateConfig.ALLOW_AUTO_FULL_FALLBACK && initialPayload !is DownloadPayload.FullApk) {
+                        Log.w("OTA", "[OTA] Delta update failed (${e.message}), falling back to Full APK as allowed by policy", e)
+                        val fullApkPayload = DownloadPayload.FullApk(
                             url = info.apkUrl,
                             sizeBytes = info.apkSizeBytes,
                             sha256 = info.apkSha256,
@@ -192,6 +226,8 @@ class UpdateViewModel @Inject constructor(
                         )
                         downloadWithPayload(info, fullApkPayload)
                     } else {
+                        // Do NOT silently download 200MB! Stop chain and show concise failure message.
+                        Log.e("OTA", "[OTA] Update payload failed: ${e.message}", e)
                         throw e
                     }
                 }
@@ -201,19 +237,20 @@ class UpdateViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 _state.value = UpdateState.Available(info)
             } catch (e: Exception) {
-                _state.value = UpdateState.Failed(info, e.message ?: "Update failed. Please try again.")
+                val msg = e.message ?: "Update failed. Please try again."
+                _state.value = UpdateState.Failed(info, msg)
             }
         }
     }
 
-    fun install(apkFile: File, activity: Activity, targetVersionCode: Int) {
+    fun install(apkFile: File, activity: Activity, targetVersionCode: Int, targetVersionName: String = "") {
         if (!checker.canInstallPackages()) {
             installer.requestInstallPermission(activity)
             return
         }
         viewModelScope.launch {
             dataStore.edit { it[targetVersionKey] = targetVersionCode }
-            installer.install(apkFile)
+            installer.install(apkFile, targetVersionCode, targetVersionName)
         }
     }
 
@@ -223,7 +260,6 @@ class UpdateViewModel @Inject constructor(
     }
 
     fun dismissBanner() {
-        // Temporarily dismiss the banner for this UI session without suppressing the update permanently
         _isBannerDismissed.value = true
     }
 

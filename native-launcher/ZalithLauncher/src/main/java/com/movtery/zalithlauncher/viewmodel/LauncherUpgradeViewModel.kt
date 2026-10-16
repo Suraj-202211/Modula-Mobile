@@ -254,8 +254,13 @@ class LauncherUpgradeViewModel: ViewModel() {
         onUpgrade: suspend (RemoteData) -> Unit,
         onIsLatest: suspend () -> Unit = {}
     ) {
-        val currentVersionCode = BuildConfig.VERSION_CODE
-        lInfo("[UPDATE] Local versionCode: $currentVersionCode")
+        val currentVersionCode = try {
+            val ctx = com.movtery.zalithlauncher.context.GlobalContext
+            com.modulamobile.updater.UpdateChecker.getInstalledVersionCode(ctx)
+        } catch (e: Exception) {
+            BuildConfig.VERSION_CODE
+        }
+        lInfo("[UPDATE] Dynamic PackageManager versionCode: $currentVersionCode")
         lInfo("[UPDATE] Remote versionCode: ${data.code}")
         lInfo("[UPDATE] Remote versionName: ${data.version}")
         

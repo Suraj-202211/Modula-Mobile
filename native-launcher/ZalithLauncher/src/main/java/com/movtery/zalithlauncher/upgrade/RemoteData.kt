@@ -49,7 +49,9 @@ data class RemoteData(
     @SerialName("default_body")
     val defaultBody: RemoteBody,
     @SerialName("bodies")
-    val bodies: List<RemoteBody>
+    val bodies: List<RemoteBody>,
+    @SerialName("patch_index")
+    val patchIndex: com.modulamobile.updater.PatchIndex? = null
 ) {
     /**
      * 网盘链接，按语言区分
