@@ -20,6 +20,7 @@ import com.modulamobile.ui.screens.ProfileScreen
 import com.modulamobile.ui.screens.VersionsScreen
 import com.modulamobile.ui.screens.LoginScreen
 import com.modulamobile.ui.screens.ModpacksScreen
+import com.modulamobile.ui.screens.LaunchScreen
 import com.movtery.zalithlauncher.game.account.AccountsManager
 
 import androidx.compose.ui.platform.LocalContext
@@ -130,9 +131,20 @@ fun MainScaffold(
                             onNavigateToSettings = { navController.navigate("settings") },
                             onNavigateToMods = { navController.navigate("mods") },
                             onLaunchGame = { version ->
-                                launchGameViewModel.tryLaunch(version)
+                                if (version != null) {
+                                    navController.navigate("launch")
+                                } else {
+                                    navController.navigate("versions")
+                                }
                             }
                         ) 
+                    }
+                    composable("launch") {
+                        LaunchScreen(
+                            onBack = { navController.popBackStack() },
+                            onNavigateToVersions = { navController.navigate("versions") },
+                            launchGameViewModel = launchGameViewModel
+                        )
                     }
                     composable("versions"){ VersionsScreen(onBack = { navController.popBackStack() }) }
                     composable("mods")    { ModsScreen(onBack = { navController.popBackStack() }) }
@@ -155,8 +167,8 @@ fun MainScaffold(
                 }
             }
 
-            // Layer 3: Bottom nav (always visible unless on login screen)
-            if (currentRoute != "login") {
+            // Layer 3: Bottom nav (always visible unless on login or launch screen)
+            if (currentRoute != "login" && currentRoute != "launch") {
                 ModulaBottomNavigation(navController = navController)
             }
         }
