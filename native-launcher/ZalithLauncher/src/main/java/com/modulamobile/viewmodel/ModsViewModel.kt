@@ -136,10 +136,15 @@ class ModsViewModel @Inject constructor(
     fun toggleMod(mod: com.movtery.zalithlauncher.game.version.mod.LocalMod, gameDir: java.io.File?) {
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {
-                if (mod.file.name.endsWith(".disabled", ignoreCase = true)) {
-                    mod.enable()
+                if (gameDir != null) {
+                    val modsDir = com.movtery.zalithlauncher.game.version.installed.VersionFolders.MOD.getDir(gameDir)
+                    com.modulamobile.mods.ModInstallationManager.toggleModSafely(mod.file, modsDir)
                 } else {
-                    mod.disable()
+                    if (mod.file.name.endsWith(".disabled", ignoreCase = true)) {
+                        mod.enable()
+                    } else {
+                        mod.disable()
+                    }
                 }
                 refreshInstalledMods(gameDir)
             } catch (e: Exception) {
@@ -151,7 +156,10 @@ class ModsViewModel @Inject constructor(
     fun deleteMod(mod: com.movtery.zalithlauncher.game.version.mod.LocalMod, gameDir: java.io.File?) {
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {
-                if (mod.file.exists()) {
+                if (gameDir != null) {
+                    val modsDir = com.movtery.zalithlauncher.game.version.installed.VersionFolders.MOD.getDir(gameDir)
+                    com.modulamobile.mods.ModInstallationManager.deleteModSafely(mod.file, modsDir)
+                } else if (mod.file.exists()) {
                     mod.file.delete()
                 }
                 refreshInstalledMods(gameDir)
@@ -280,7 +288,8 @@ class ModsViewModel @Inject constructor(
                 val modsDir = com.movtery.zalithlauncher.game.version.installed.VersionFolders.MOD.getDir(gameDir)
                 if (!modsDir.exists()) modsDir.mkdirs()
 
-                val outputFile = java.io.File(modsDir, file.filename)
+                val outputFile = com.modulamobile.mods.ModInstallationManager.getSafeModFile(modsDir, file.filename)
+                val stagingFile = java.io.File(modsDir, "${outputFile.name}.${java.util.UUID.randomUUID()}.download.tmp")
                 task.updateProgress(0f, com.movtery.zalithlauncher.R.string.empty_holder, "Downloading ${file.filename}...")
 
                 var downloaded = 0L
@@ -289,8 +298,8 @@ class ModsViewModel @Inject constructor(
                 try {
                     com.movtery.zalithlauncher.utils.network.downloadFileSuspend(
                         url = file.url,
-                        outputFile = outputFile,
-                        sha1 = file.hashes.sha1.takeIf { !it.isNullOrEmpty() },
+                        outputFile = stagingFile,
+                        sha1 = null, // Verify via ModInstallationManager to preserve existing file on failure
                         sizeCallback = { chunk ->
                             if (chunk > 0) {
                                 downloaded += chunk
@@ -301,20 +310,18 @@ class ModsViewModel @Inject constructor(
                         }
                     )
                     
-                    // Safe verification with rollback
-                    if (!file.hashes.sha1.isNullOrEmpty()) {
-                        val isMatch = com.movtery.zalithlauncher.utils.file.compareSHA1(outputFile, file.hashes.sha1, default = true)
-                        if (!isMatch) {
-                            if (outputFile.exists()) outputFile.delete()
-                            throw Exception("SHA-1 integrity verification failed for ${file.filename}. Operation rolled back.")
-                        }
-                    }
+                    // Safe atomic install & verification preserving existing files on rollback
+                    com.modulamobile.mods.ModInstallationManager.installModSafely(
+                        tempStagingFile = stagingFile,
+                        destinationFile = outputFile,
+                        expectedSha1 = file.hashes.sha1.takeIf { !it.isNullOrEmpty() }
+                    )
                     
                     task.updateProgress(1f, null)
                     refreshInstalledMods(gameDir)
                 } catch (e: Exception) {
-                    if (outputFile.exists()) {
-                        outputFile.delete()
+                    if (stagingFile.exists()) {
+                        stagingFile.delete()
                     }
                     throw e
                 }
