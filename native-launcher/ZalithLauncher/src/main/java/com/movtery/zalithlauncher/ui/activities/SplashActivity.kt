@@ -43,6 +43,7 @@ import com.movtery.zalithlauncher.ui.base.BaseAppCompatActivity
 import com.movtery.zalithlauncher.ui.screens.splash.SplashScreen
 import com.movtery.zalithlauncher.ui.theme.ZalithLauncherTheme
 import com.movtery.zalithlauncher.ui.theme.backgroundColor
+import com.modulamobile.updater.ApkInstaller
 import com.movtery.zalithlauncher.ui.theme.onBackgroundColor
 import com.movtery.zalithlauncher.utils.logging.Logger.lInfo
 import com.movtery.zalithlauncher.utils.logging.Logger.lWarning
@@ -256,8 +257,8 @@ class SplashActivity : BaseAppCompatActivity(refreshData = false) {
             else -> null
         }
 
-        if (uri == null) {
-            lWarning("No valid import Uri found")
+        if (uri == null || ApkInstaller.isUpdateArtifactUri(uri, source.type)) {
+            lWarning("No valid import Uri found or update artifact rejected: $uri")
             return false
         } else {
             try {
@@ -298,6 +299,11 @@ class SplashActivity : BaseAppCompatActivity(refreshData = false) {
 
     private fun isImportIntent(intent: Intent?): Boolean {
         val comp = intent?.component ?: return false
+        val uri: Uri? = intent.data ?: intent.clipData?.getItemAt(0)?.uri ?: intent.getParcelableExtra(Intent.EXTRA_STREAM)
+        if (uri != null && ApkInstaller.isUpdateArtifactUri(uri, intent.type)) {
+            lWarning("Ignored intent for update APK/patch routed to ImportModpack: $uri")
+            return false
+        }
         val info = packageManager.getActivityInfo(comp, PackageManager.GET_META_DATA)
         return info.metaData?.getString("import_type") != null
     }

@@ -55,4 +55,20 @@ object DeviceRamUtils {
             else -> 8192
         }.coerceAtMost(getSafeMaxRamMb(totalMb))
     }
+
+    /**
+     * Clamps the requested RAM allocation to the effective device and runtime limit.
+     * Returns a Pair of (clampedRamMb, wasClamped).
+     */
+    fun clampRamAllocation(
+        requestedMb: Int,
+        totalPhysicalMb: Int,
+        is32Bit: Boolean = false
+    ): Pair<Int, Boolean> {
+        val runtimeUpperLimit = if (is32Bit) 1024 else 16384
+        val safeDeviceMax = getSafeMaxRamMb(totalPhysicalMb).coerceAtMost(runtimeUpperLimit)
+        val clamped = requestedMb.coerceIn(256, safeDeviceMax)
+        val wasClamped = clamped != requestedMb
+        return Pair(clamped, wasClamped)
+    }
 }

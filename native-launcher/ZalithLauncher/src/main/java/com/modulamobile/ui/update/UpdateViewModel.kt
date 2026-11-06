@@ -201,6 +201,23 @@ class UpdateViewModel @Inject constructor(
                     PayloadSelector.selectPayload(context, info)
                 }
 
+                if (!forceFullApk && (info.patchSizeBytes ?: 0L) > 0 && initialPayload is DownloadPayload.FullApk && !UpdateConfig.ALLOW_AUTO_FULL_FALLBACK) {
+                    val installedSha = context.applicationInfo?.sourceDir?.let { PayloadSelector.getOrCalculateInstalledSha256(it) }
+                    val isShaMismatch = !info.patchFromSha256.isNullOrBlank() && !info.patchFromSha256.equals(installedSha, ignoreCase = true)
+                    val failureMessage = if (isShaMismatch) {
+                        "Delta patch cannot be applied to this custom/debug build (base APK checksum differs). Tap [FULL APK] to download the complete update."
+                    } else {
+                        "Delta patch is not applicable to the currently installed build. Tap [FULL APK] to download the complete update."
+                    }
+                    Log.w("OTA", "[OTA] Delta patch rejected: $failureMessage")
+                    _state.value = UpdateState.Failed(
+                        info,
+                        failureMessage,
+                        OtaErrorCode.SOURCE_HASH_MISMATCH
+                    )
+                    return@launch
+                }
+
                 if (!checker.hasEnoughStorageForPayload(initialPayload, info.apkSizeBytes)) {
                     val reqBytes = checker.calculateRequiredStorage(initialPayload, info.apkSizeBytes)
                     _state.value = UpdateState.Failed(
@@ -244,7 +261,9 @@ class UpdateViewModel @Inject constructor(
     }
 
     fun install(apkFile: File, activity: Activity, targetVersionCode: Int, targetVersionName: String = "") {
+        Log.d("OTA", "[OTA] User tapped INSTALL NOW: file=${apkFile.name}, size=${apkFile.length()} bytes, targetCode=$targetVersionCode, targetName=$targetVersionName")
         if (!checker.canInstallPackages()) {
+            Log.d("OTA", "[OTA] REQUEST_INSTALL_PACKAGES permission not yet granted; requesting via settings")
             installer.requestInstallPermission(activity)
             return
         }

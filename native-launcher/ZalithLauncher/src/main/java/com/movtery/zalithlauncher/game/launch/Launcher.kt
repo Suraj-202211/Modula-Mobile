@@ -263,11 +263,27 @@ abstract class Launcher(
 
         args.add("-javaagent:${LibPath.MIO_LIB_PATCHER.absolutePath}")
 
+        // Clamp requested RAM allocation to effective device physical limits and runtime architecture
+        val totalMemMb = try {
+            com.modulamobile.utils.DeviceRamUtils.getTotalRamMb(com.movtery.zalithlauncher.context.GlobalContext)
+        } catch (e: Exception) {
+            4096
+        }
+        val (effectiveRam, wasClamped) = com.modulamobile.utils.DeviceRamUtils.clampRamAllocation(
+            requestedMb = ramAllocation,
+            totalPhysicalMb = totalMemMb,
+            is32Bit = !is64BitsDevice
+        )
+        if (wasClamped) {
+            com.movtery.zalithlauncher.bridge.LoggerBridge.append("Warning: Requested RAM ${ramAllocation}MB clamped to safe limit ${effectiveRam}MB (Device total: $totalMemMb MB)")
+            android.util.Log.w("ModulaLaunch", "Requested RAM ${ramAllocation}MB clamped to safe limit ${effectiveRam}MB")
+        }
+
         //Add automatically generated args
-        val ramAllocationString = ramAllocation.toString()
+        val ramAllocationString = effectiveRam.toString()
         args.add("-Xms${ramAllocationString}M")
         args.add("-Xmx${ramAllocationString}M")
-        android.util.Log.d("ModulaLaunch", "RAM for launch: ${AllSettings.ramAllocation.getOrMin()}MB")
+        android.util.Log.d("ModulaLaunch", "RAM for launch: ${effectiveRam}MB (Requested: ${ramAllocation}MB)")
         android.util.Log.d("ModulaLaunch", "JVM arg: -Xmx${ramAllocationString}M")
 
         // Force LWJGL to use the Freetype library intended for it, instead of using the one

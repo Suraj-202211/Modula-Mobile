@@ -41,6 +41,7 @@ import com.movtery.zalithlauncher.viewmodel.LaunchGameViewModel
 fun LaunchScreen(
     onBack: () -> Unit,
     onNavigateToVersions: () -> Unit = {},
+    onNavigateToMods: () -> Unit = {},
     launchGameViewModel: LaunchGameViewModel? = null
 ) {
     val context = LocalContext.current
@@ -52,16 +53,62 @@ fun LaunchScreen(
     val tasks by TaskSystem.tasksFlow.collectAsState()
     val activeTask = tasks.firstOrNull()
 
-    // Trigger launch pipeline automatically when entering screen if not already launching
+    // Pre-launch checks: RAM, Java version compatibility, and Mod dependencies
+    val physicalRam = remember { com.modulamobile.utils.DeviceRamUtils.getTotalRamMb(context) }
+    val ramMb = AllSettings.ramAllocation.state ?: 4096
+    val isRamExcessive = (ramMb > (physicalRam * 0.75f).toInt())
+
+    val javaCheck = remember(currentVersion) {
+        val ver = currentVersion
+        if (ver != null) {
+            val mcVer = ver.getVersionName()
+            val loaderInfo = ver.getVersionInfo()?.loaderInfo
+            val runtimeName = ver.getJavaRuntime().takeIf { it.isNotEmpty() } ?: AllSettings.javaRuntime.getValue()
+            val loadedRuntime = com.movtery.zalithlauncher.game.multirt.RuntimesManager.loadRuntime(runtimeName)
+            com.modulamobile.utils.JavaCompatibilityValidator.validate(
+                minecraftVersion = mcVer,
+                loader = loaderInfo?.loader?.name,
+                loaderVersion = loaderInfo?.version,
+                currentJavaVersion = loadedRuntime.javaVersion
+            )
+        } else null
+    }
+
+    var modValidation by remember { mutableStateOf<com.modulamobile.mods.ModValidationResult?>(null) }
+    var isValidationChecked by remember { mutableStateOf(false) }
+    var hasBypassedWarnings by remember { mutableStateOf(false) }
+
     LaunchedEffect(currentVersion) {
         val ver = currentVersion
-        if (ver != null && !LaunchGame.isLaunching && tasks.isEmpty()) {
-            launchGameViewModel?.tryLaunch(ver)
+        if (ver != null) {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val modsDir = com.movtery.zalithlauncher.game.version.installed.VersionFolders.MOD.getDir(ver.getGameDir())
+                val res = com.modulamobile.mods.ModDependencyValidator.validateMods(
+                    modsDir = modsDir,
+                    currentMinecraftVersion = ver.getVersionName(),
+                    currentLoader = ver.getVersionInfo()?.loaderInfo?.loader?.name
+                )
+                modValidation = res
+                isValidationChecked = true
+            }
+        } else {
+            isValidationChecked = true
+        }
+    }
+
+    // Trigger launch pipeline automatically once validation is checked (or when user bypasses warnings)
+    LaunchedEffect(currentVersion, hasBypassedWarnings, isValidationChecked) {
+        val ver = currentVersion
+        if (ver != null && !LaunchGame.isLaunching && tasks.isEmpty() && isValidationChecked) {
+            val hasJavaIssue = javaCheck != null && !javaCheck.isCompatible
+            val hasModIssue = modValidation != null && !modValidation!!.isValid
+            if ((!hasJavaIssue && !hasModIssue) || hasBypassedWarnings) {
+                launchGameViewModel?.tryLaunch(ver)
+            }
         }
     }
 
     // Dynamic JVM parameter chain calculation
-    val ramMb = AllSettings.ramAllocation.state ?: 4096
     val userCustomJvmArgs = AllSettings.jvmArgs.getValue().trim()
     val defaultGcArgs = if (userCustomJvmArgs.isNotEmpty()) userCustomJvmArgs else "-XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=150"
     val jvmCommandLine = remember(ramMb, defaultGcArgs, currentVersion) {
@@ -200,6 +247,83 @@ fun LaunchScreen(
                     }
                 }
             } else {
+                val modIssues = modValidation?.issues ?: emptyList()
+                val javaWarning = javaCheck?.takeIf { !it.isCompatible }?.message
+                if (!hasBypassedWarnings && (javaWarning != null || modIssues.isNotEmpty() || isRamExcessive)) {
+                    GlassCard(
+                        variant = GlassVariant.DARK,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 16.dp)
+                            .border(1.dp, Color(0xFFFFB300).copy(alpha = 0.6f), RoundedCornerShape(8.dp))
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    Icons.Rounded.Warning,
+                                    contentDescription = null,
+                                    tint = Color(0xFFFFB300),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    "PRE-LAUNCH COMPATIBILITY NOTICE",
+                                    style = ModulaTypography.labelSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 1.sp
+                                    ),
+                                    color = Color(0xFFFFB300)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            if (javaWarning != null) {
+                                Text(
+                                    javaWarning,
+                                    style = ModulaTypography.labelSmall.copy(fontSize = 11.sp),
+                                    color = Color.White.copy(alpha = 0.9f)
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                            }
+                            if (modIssues.isNotEmpty()) {
+                                Text(
+                                    "${modIssues.size} mod dependency warning(s) detected: ${modIssues.first().description}",
+                                    style = ModulaTypography.labelSmall.copy(fontSize = 11.sp),
+                                    color = Color.White.copy(alpha = 0.9f)
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                            }
+                            if (isRamExcessive) {
+                                Text(
+                                    "Requested ${ramMb}MB RAM exceeds 75% of physical memory (${physicalRam}MB). Allocation will be clamped to prevent OS termination.",
+                                    style = ModulaTypography.labelSmall.copy(fontSize = 11.sp),
+                                    color = Color.White.copy(alpha = 0.9f)
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                GlassButton(
+                                    text = "CONTINUE ANYWAY",
+                                    variant = GlassVariant.GOLD,
+                                    onClick = {
+                                        hasBypassedWarnings = true
+                                        currentVersion?.let { launchGameViewModel?.tryLaunch(it) }
+                                    },
+                                    modifier = Modifier.height(30.dp)
+                                )
+                                if (modIssues.isNotEmpty()) {
+                                    GlassButton(
+                                        text = "MOD MANAGER",
+                                        variant = GlassVariant.DARK,
+                                        onClick = onNavigateToMods,
+                                        modifier = Modifier.height(30.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // Main Launch HUD Card
                 GlassCard(
                     variant = GlassVariant.DARK,

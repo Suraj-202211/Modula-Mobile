@@ -12,7 +12,7 @@ data class ModulaColors(
 )
 
 val LocalModulaColors = staticCompositionLocalOf<ModulaColors> {
-    error("No ModulaColors provided")
+    ThemeManager.getColors("FLUX")
 }
 
 object ThemeManager {

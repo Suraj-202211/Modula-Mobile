@@ -372,41 +372,39 @@ class MainActivity : BaseAppCompatActivity() {
                 backgroundViewModel = backgroundViewModel,
                 festivals = festivals
             ) {
-                Box {
-                    Background(
-                        modifier = Modifier.fillMaxSize(),
-                        viewModel = backgroundViewModel
-                    )
+                val uiScaling = AllSettings.uiScaling.state
+                val currentDensity = LocalDensity.current
 
-                    val uiScaling = AllSettings.uiScaling.state
-                    val currentDensity = LocalDensity.current
+                CompositionLocalProvider(
+                    com.movtery.zalithlauncher.viewmodel.LocalBackgroundViewModel provides backgroundViewModel,
+                    com.movtery.zalithlauncher.viewmodel.LocalHomePageViewModel provides homePageViewModel,
+                    com.movtery.zalithlauncher.utils.festival.LocalFestivals provides festivals,
+                    LocalDensity provides Density(
+                        density = currentDensity.density * (uiScaling / 100f),
+                        fontScale = currentDensity.fontScale
+                    ),
+                    com.modulamobile.ui.theme.LocalModulaColors provides currentColors,
+                    com.modulamobile.ui.state.LocalUiSettings provides currentUiSettings
+                ) {
+                    Box {
+                        Background(
+                            modifier = Modifier.fillMaxSize(),
+                            viewModel = backgroundViewModel
+                        )
 
-                    CompositionLocalProvider(
-                        com.movtery.zalithlauncher.viewmodel.LocalBackgroundViewModel provides backgroundViewModel,
-                        com.movtery.zalithlauncher.viewmodel.LocalHomePageViewModel provides homePageViewModel,
-                        com.movtery.zalithlauncher.utils.festival.LocalFestivals provides festivals,
-                        LocalDensity provides Density(
-                            density = currentDensity.density * (uiScaling / 100f),
-                            fontScale = currentDensity.fontScale
-                        ),
-                        com.modulamobile.ui.theme.LocalModulaColors provides currentColors,
-                        com.modulamobile.ui.state.LocalUiSettings provides currentUiSettings
-                    ) {
                         val navController = androidx.navigation.compose.rememberNavController()
                         com.movtery.zalithlauncher.ui.screens.MainScaffold(
                             navController = navController,
                             launchGameViewModel = launchGameViewModel,
                             errorViewModel = errorViewModel
                         )
+
+                        //节日彩蛋效果层
+                        FestivalEffects(
+                            modifier = Modifier.fillMaxSize(),
+                            festivals = festivals
+                        )
                     }
-
-                    //节日彩蛋效果层
-                    FestivalEffects(
-                        modifier = Modifier.fillMaxSize(),
-                        festivals = festivals
-                    )
-
-                }
 
                 //显示赞助支持的小弹窗
                 if (!isImporting && finishedGame.state >= 100 && showSponsorship.state) {
@@ -542,7 +540,7 @@ class MainActivity : BaseAppCompatActivity() {
 
                 Box(Modifier.fillMaxSize()) {
                     if (updateState is UpdateState.Available && !(updateState as UpdateState.Available).info.mandatory && !isBannerDismissed) {
-                        Box(Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(bottom = 64.dp)) {
+                        Box(Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(bottom = 76.dp)) {
                             val availableInfo = (updateState as UpdateState.Available).info
                             UpdateBanner(
                                 info = availableInfo,
@@ -574,7 +572,7 @@ class MainActivity : BaseAppCompatActivity() {
                         }
 
                         if (!isMandatory) {
-                            Box(Modifier.align(androidx.compose.ui.Alignment.BottomCenter)) {
+                            Box(Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(bottom = 76.dp)) {
                                 val info = when (val s = updateState) {
                                     is UpdateState.Downloading -> s.info
                                     is UpdateState.Processing -> s.info
@@ -647,6 +645,7 @@ class MainActivity : BaseAppCompatActivity() {
                 }
             }
         }
+    }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -922,6 +921,10 @@ class MainActivity : BaseAppCompatActivity() {
             intent.getParcelableExtra(EXTRA_IMPORT_URI)
         }
         if (uri != null) {
+            if (com.modulamobile.updater.ApkInstaller.isUpdateArtifactUri(uri, intent.type)) {
+                lWarning("Refusing to pass OTA update artifact ($uri) to ModpackImporter")
+                return false
+            }
             modpackImportViewModel.import(
                 context = this@MainActivity,
                 uri = uri,

@@ -14,7 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.*
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.modulamobile.ui.settings.SettingsViewModel
 import com.modulamobile.ui.theme.*
@@ -126,6 +126,31 @@ fun SettingsScreen(
                             Text("RECOMMENDED: ${recommendedMb}MB", style = ModulaTypography.labelSmall.copy(fontSize = 8.sp), color = themeAccentColor)
                             val maxGbStr = String.format(java.util.Locale.US, "%.1f", maxRam / 1024f)
                             Text("${maxGbStr}GB", style = ModulaTypography.labelSmall.copy(fontSize = 8.sp), color = TextMuted)
+                        }
+
+                        if (safeRamAllocation > totalRamMb * 0.75f) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(Color(0x33FFA500), RoundedCornerShape(8.dp))
+                                    .border(1.dp, Color(0x66FFA500), RoundedCornerShape(8.dp))
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Warning,
+                                    contentDescription = null,
+                                    tint = Color(0xFFFFA500),
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    "Allocating >75% of total RAM may cause background app closures by Android.",
+                                    style = ModulaTypography.labelSmall.copy(fontSize = 9.sp),
+                                    color = Color(0xFFFFD580)
+                                )
+                            }
                         }
                         
                         Spacer(modifier = Modifier.height(24.dp))

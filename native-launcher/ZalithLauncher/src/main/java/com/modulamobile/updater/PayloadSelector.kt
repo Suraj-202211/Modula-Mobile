@@ -167,7 +167,7 @@ object PayloadSelector {
         )
     }
 
-    private fun getOrCalculateInstalledSha256(sourceDir: String): String? {
+    fun getOrCalculateInstalledSha256(sourceDir: String): String? {
         val cached = cachedInstalledSha256
         if (cached != null && cachedSourceDir == sourceDir) {
             return cached

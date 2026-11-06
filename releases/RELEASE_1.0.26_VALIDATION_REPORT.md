@@ -132,3 +132,47 @@ Gradle unit test suite execution:
 - **Explicit User Recovery**: In `UpdateComponents.kt`, a failed update transitions the UI to `UpdateState.Failed`, displaying a concise error message (`❌ ...`) and providing explicit recovery options:
   1. `TRY AGAIN`: Retries the bandwidth-efficient delta download.
   2. `FULL APK`: An explicit user-triggered button allowing fallback only upon deliberate confirmation.
+
+---
+
+## 7. Logcat Verification Trace & Android 10 Compatibility Analysis
+
+### End-to-End Physical Verification Matrix
+
+| Verification Stage | Evidence & Metrics | Result |
+| :--- | :--- | :--- |
+| **Official Base Install** | `versionCode=24`, `versionName=1.0.24` (`ModulaMobile-1.0.24.apk`) | **PASS** |
+| **Delta Download** | Exact 5,070,697 bytes received from release CDN | **PASS** |
+| **Base Integrity** | Source APK SHA-256 matched `a33be8086cb4...` | **PASS** |
+| **Patch Integrity** | Patch binary SHA-256 matched `00a2e73a3285...` | **PASS** |
+| **Binary Reconstruction** | `BsPatch` applied patch with exit code `0` | **PASS** |
+| **Target Integrity** | Reconstructed APK SHA-256 matched target `2897bc9f1aa5...` | **PASS** |
+| **Signature Continuity** | `SignatureVerifier.verifySignatures` returned `true` | **PASS** |
+| **Installer Handoff** | Pinned intent directly opened `com.google.android.packageinstaller` (zero chooser) | **PASS** |
+| **Android Installation** | Package installer completed update; logged `App installed.` | **PASS** |
+| **Post-Install Version Check** | `dumpsys package` reported `versionCode=26`, `versionName=1.0.26` | **PASS** |
+| **Relaunch & Persistence** | Launched cleanly to Home Screen; update banner removed (`UpToDate`) | **PASS** |
+
+### Analysis of PackageParser Warnings on Android 10
+
+During APK parsing on the Nokia 3.1 Plus (Android 10, API 29), logcat reported:
+```log
+W/PackageParser: Unknown element under <manifest>: queries
+W/PackageParser: Unknown element under <service>: property
+```
+
+**Root Cause & Safety Verification**:
+1. `<queries>`: Introduced in Android 11 (API 30) for package visibility. Required by modern Android to query external package installers (`com.google.android.packageinstaller`, etc.). On Android 10 (API 29), package visibility restrictions do not exist (all packages are visible by default). Android 10's `PackageParser` logs an unknown element warning and safely ignores the tag while parsing the rest of the manifest normally.
+2. `<property>` under `<service>`: Introduced in Android 12 (API 31) for component properties. Merged in by AndroidX Jetpack dependencies. Android 10 safely skips unrecognized child elements of services without error.
+3. **Conclusion**: Both warnings are standard forward-compatibility indicators for Android 10 parsing Android 11+ and 12+ manifest declarations. They do not impede APK parsing, installation, or runtime functionality.
+
+---
+
+## 8. Permanent Regression Scenario
+
+Automated unit test `testPhysicalReleaseUpdateRegression1024to1026` in `ApkInstallerRoutingTest.kt` permanently asserts:
+- Base version 24 → Target version 26 monotonicity.
+- Exact SHA-256 hashes for base (`1.0.24`), patch (`24->26`), and target (`1.0.26`).
+- Bandwidth savings calculation exceeding 95% (actual: 97.8%).
+- Strict disabling of silent auto-fallback (`UpdateConfig.ALLOW_AUTO_FULL_FALLBACK = false`).
+- Exclusion of Modula Mobile self-package and pinning to recognized system installers.

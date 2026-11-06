@@ -200,28 +200,29 @@ fun AutoUpdaterScreen(
 }
 
 private fun installApk(context: Context, apkFile: File) {
-    val uri = FileProvider.getUriForFile(
-        context,
-        "${context.packageName}.update.provider",
-        apkFile
-    )
-    
-    val intent = Intent(Intent.ACTION_VIEW).apply {
-        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION
-        setDataAndType(uri, "application/vnd.android.package-archive")
-    }
+    val authority = "${context.packageName}.update.provider"
+    val uri = FileProvider.getUriForFile(context, authority, apkFile)
+    val intent = com.modulamobile.updater.ApkInstaller.createPackageInstallIntent(uri)
 
-    val resolveActivities = context.packageManager.queryIntentActivities(intent, 0)
-    val installerPackage = resolveActivities
-        .map { it.activityInfo.packageName }
-        .firstOrNull { it != context.packageName && (it.contains("packageinstaller") || it == "com.google.android.packageinstaller" || it == "com.android.packageinstaller") }
-        ?: resolveActivities.map { it.activityInfo.packageName }.firstOrNull { it != context.packageName }
+    val installerPackage = com.modulamobile.updater.ApkInstaller.resolveInstallerPackage(
+        packageManager = context.packageManager,
+        intent = intent,
+        selfPackageName = context.packageName
+    )
 
     if (installerPackage != null) {
         intent.setPackage(installerPackage)
+        try {
+            context.grantUriPermission(
+                installerPackage,
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        } catch (_: Exception) {}
+        context.startActivity(intent)
+    } else {
+        android.util.Log.e("UPDATE", "No verified external package installer found on device")
     }
-    
-    context.startActivity(intent)
 }
 
 private fun verifySha256(file: File, expectedHash: String?): Boolean {

@@ -41,6 +41,21 @@ class ModsViewModel @Inject constructor(
 
     val installedMods = modDao.getAllInstalledMods()
 
+    private val _installedModsList = MutableStateFlow<List<com.movtery.zalithlauncher.game.version.mod.LocalMod>>(emptyList())
+    val installedModsList: StateFlow<List<com.movtery.zalithlauncher.game.version.mod.LocalMod>> = _installedModsList.asStateFlow()
+
+    private val _isLoadingInstalled = MutableStateFlow(false)
+    val isLoadingInstalled: StateFlow<Boolean> = _isLoadingInstalled.asStateFlow()
+
+    private val _validationResult = MutableStateFlow<com.modulamobile.mods.ModValidationResult?>(null)
+    val validationResult: StateFlow<com.modulamobile.mods.ModValidationResult?> = _validationResult.asStateFlow()
+
+    private val _selectedLoader = MutableStateFlow("all")
+    val selectedLoader: StateFlow<String> = _selectedLoader.asStateFlow()
+
+    private val _selectedGameVersion = MutableStateFlow<String?>(null)
+    val selectedGameVersion: StateFlow<String?> = _selectedGameVersion.asStateFlow()
+
     private var currentOffsetMods = 0
     private var currentOffsetModpacks = 0
     private var searchJobMods: Job? = null
@@ -74,7 +89,8 @@ class ModsViewModel @Inject constructor(
     }
 
     fun setLoader(loader: String) {
-        currentLoader = loader
+        _selectedLoader.value = loader
+        currentLoader = if (loader.equals("all", ignoreCase = true)) "" else loader.lowercase()
         currentOffsetMods = 0
         currentOffsetModpacks = 0
         viewModelScope.launch {
@@ -83,14 +99,91 @@ class ModsViewModel @Inject constructor(
         }
     }
 
+    fun setGameVersion(version: String?) {
+        _selectedGameVersion.value = version
+        currentOffsetMods = 0
+        currentOffsetModpacks = 0
+        viewModelScope.launch {
+            loadMods(query = currentQuery, append = false)
+            loadModpacks(query = currentQuery, append = false)
+        }
+    }
+
+    fun refreshInstalledMods(gameDir: java.io.File?) {
+        if (gameDir == null) {
+            _installedModsList.value = emptyList()
+            return
+        }
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                _isLoadingInstalled.value = true
+                val modsDir = com.movtery.zalithlauncher.game.version.installed.VersionFolders.MOD.getDir(gameDir)
+                if (!modsDir.exists()) {
+                    modsDir.mkdirs()
+                }
+                val reader = com.movtery.zalithlauncher.game.version.mod.AllModReader(modsDir)
+                val locals = reader.readAllLocals()
+                _installedModsList.value = locals.sortedBy { it.name.lowercase() }
+            } catch (e: Exception) {
+                Log.e("MODULA_MODS", "Failed to scan installed mods: ${e.message}", e)
+                _installedModsList.value = emptyList()
+            } finally {
+                _isLoadingInstalled.value = false
+            }
+        }
+    }
+
+    fun toggleMod(mod: com.movtery.zalithlauncher.game.version.mod.LocalMod, gameDir: java.io.File?) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                if (mod.file.name.endsWith(".disabled", ignoreCase = true)) {
+                    mod.enable()
+                } else {
+                    mod.disable()
+                }
+                refreshInstalledMods(gameDir)
+            } catch (e: Exception) {
+                Log.e("MODULA_MODS", "Failed to toggle mod: ${e.message}", e)
+            }
+        }
+    }
+
+    fun deleteMod(mod: com.movtery.zalithlauncher.game.version.mod.LocalMod, gameDir: java.io.File?) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                if (mod.file.exists()) {
+                    mod.file.delete()
+                }
+                refreshInstalledMods(gameDir)
+            } catch (e: Exception) {
+                Log.e("MODULA_MODS", "Failed to delete mod: ${e.message}", e)
+            }
+        }
+    }
+
+    fun validateInstalledMods(gameDir: java.io.File?, mcVersion: String, loader: String?) {
+        if (gameDir == null) return
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val modsDir = com.movtery.zalithlauncher.game.version.installed.VersionFolders.MOD.getDir(gameDir)
+            val result = com.modulamobile.mods.ModDependencyValidator.validateMods(
+                modsDir = modsDir,
+                currentMinecraftVersion = mcVersion,
+                currentLoader = loader
+            )
+            _validationResult.value = result
+        }
+    }
+
     private suspend fun loadMods(query: String = currentQuery, offset: Int = 0, append: Boolean = true) {
         try {
             _isLoadingMods.value = true
             _errorMods.value = null
             val loaders = if (currentLoader.isNotEmpty()) listOf(currentLoader) else emptyList()
+            val gameVersions = _selectedGameVersion.value?.let { listOf(it) } ?: emptyList()
             val result = modrinthApi.searchMods(
                 query = query,
                 loaders = loaders,
+                gameVersions = gameVersions,
                 offset = offset,
                 projectType = "mod"
             )
@@ -113,9 +206,11 @@ class ModsViewModel @Inject constructor(
             _isLoadingModpacks.value = true
             _errorModpacks.value = null
             val loaders = if (currentLoader.isNotEmpty()) listOf(currentLoader) else emptyList()
+            val gameVersions = _selectedGameVersion.value?.let { listOf(it) } ?: emptyList()
             val result = modrinthApi.searchMods(
                 query = query,
                 loaders = loaders,
+                gameVersions = gameVersions,
                 offset = offset,
                 projectType = "modpack"
             )
@@ -191,33 +286,38 @@ class ModsViewModel @Inject constructor(
                 var downloaded = 0L
                 val total = file.size
                 
-                com.movtery.zalithlauncher.utils.network.downloadFileSuspend(
-                    url = file.url,
-                    outputFile = outputFile,
-                    sha1 = file.hashes.sha1.takeIf { it.isNotEmpty() },
-                    sizeCallback = { chunk ->
-                        if (chunk > 0) {
-                            downloaded += chunk
-                            if (total > 0) {
-                                task.updateProgress((downloaded.toDouble() / total).toFloat())
+                try {
+                    com.movtery.zalithlauncher.utils.network.downloadFileSuspend(
+                        url = file.url,
+                        outputFile = outputFile,
+                        sha1 = file.hashes.sha1.takeIf { !it.isNullOrEmpty() },
+                        sizeCallback = { chunk ->
+                            if (chunk > 0) {
+                                downloaded += chunk
+                                if (total > 0) {
+                                    task.updateProgress((downloaded.toDouble() / total).toFloat())
+                                }
                             }
-                        } else if (chunk < 0) {
-                            downloaded += chunk // Rollback on error attempt
+                        }
+                    )
+                    
+                    // Safe verification with rollback
+                    if (!file.hashes.sha1.isNullOrEmpty()) {
+                        val isMatch = com.movtery.zalithlauncher.utils.file.compareSHA1(outputFile, file.hashes.sha1, default = true)
+                        if (!isMatch) {
+                            if (outputFile.exists()) outputFile.delete()
+                            throw Exception("SHA-1 integrity verification failed for ${file.filename}. Operation rolled back.")
                         }
                     }
-                )
-                
-                // Add to installed DB
-                // modDao.insertMod(
-                //     com.modulamobile.database.entity.InstalledModEntity(
-                //         projectId = mod.projectId,
-                //         slug = mod.slug,
-                //         fileName = file.filename,
-                //         installedGameVersion = currentVersionName
-                //     )
-                // )
-                
-                task.updateProgress(1f, null)
+                    
+                    task.updateProgress(1f, null)
+                    refreshInstalledMods(gameDir)
+                } catch (e: Exception) {
+                    if (outputFile.exists()) {
+                        outputFile.delete()
+                    }
+                    throw e
+                }
             }
         )
     }

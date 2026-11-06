@@ -1,13 +1,17 @@
 package com.modulamobile.ui.screens
 
+import android.widget.Toast
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -17,7 +21,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -25,19 +31,16 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil3.compose.AsyncImage
 import com.modulamobile.network.ModrinthMod
-
+import com.modulamobile.ui.glass.*
 import com.modulamobile.ui.theme.*
 import com.modulamobile.viewmodel.ModsViewModel
-import com.movtery.zalithlauncher.game.version.installed.VersionsManager
+import com.movtery.zalithlauncher.coroutine.TaskSystem
 import com.movtery.zalithlauncher.coroutine.TitledTask
+import com.movtery.zalithlauncher.game.version.installed.VersionsManager
+import com.movtery.zalithlauncher.game.version.mod.LocalMod
+import com.movtery.zalithlauncher.game.version.mod.isDisabled
 import com.movtery.zalithlauncher.ui.screens.content.elements.TitleTaskFlowDialog
-import kotlinx.coroutines.launch
-import android.widget.Toast
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import com.modulamobile.ui.glass.*
+import org.apache.commons.io.FileUtils
 
 @Composable
 fun ModsScreen(
@@ -48,140 +51,423 @@ fun ModsScreen(
     val tabs = listOf("Browse", "Installed", "Modpacks")
 
     val mods by modsViewModel.mods.collectAsState()
-    val isLoading by modsViewModel.isLoadingMods.collectAsState()
-    val errorMsg by modsViewModel.errorMods.collectAsState()
+    val modpacks by modsViewModel.modpacks.collectAsState()
+    val installedMods by modsViewModel.installedModsList.collectAsState()
+    val isLoadingMods by modsViewModel.isLoadingMods.collectAsState()
+    val isLoadingModpacks by modsViewModel.isLoadingModpacks.collectAsState()
+    val isLoadingInstalled by modsViewModel.isLoadingInstalled.collectAsState()
+    val errorMods by modsViewModel.errorMods.collectAsState()
+    val errorModpacks by modsViewModel.errorModpacks.collectAsState()
+    val validationResult by modsViewModel.validationResult.collectAsState()
+    val selectedLoader by modsViewModel.selectedLoader.collectAsState()
+    val selectedGameVersion by modsViewModel.selectedGameVersion.collectAsState()
+
     var searchQuery by remember { mutableStateOf("") }
-    
     val currentVersion by VersionsManager.currentVersion.collectAsState()
-    var downloadTasks by remember { mutableStateOf<List<TitledTask>>(emptyList()) }
     val context = LocalContext.current
-    
+    val coroutineScope = rememberCoroutineScope()
+    val themeAccentColor = LocalModulaColors.current.primary
+
+    var downloadTasks by remember { mutableStateOf<List<TitledTask>>(emptyList()) }
     var showVersionDialogForMod by remember { mutableStateOf<ModrinthMod?>(null) }
-    val themeAccentColor = com.modulamobile.ui.theme.LocalModulaColors.current.primary
+    var showVersionDialogForModpack by remember { mutableStateOf<ModrinthMod?>(null) }
+    var modToDelete by remember { mutableStateOf<LocalMod?>(null) }
+
+    // Refresh installed mods and validate on version change or tab switch
+    LaunchedEffect(currentVersion, selectedTab) {
+        val gameDir = currentVersion?.getGameDir()
+        modsViewModel.refreshInstalledMods(gameDir)
+        val mcVer = currentVersion?.getVersionName() ?: ""
+        val loader = currentVersion?.getVersionInfo()?.loaderInfo?.loader?.name
+        modsViewModel.validateInstalledMods(gameDir, mcVer, loader)
+    }
 
     Box(modifier = Modifier.fillMaxSize().background(ColorBg0)) {
-
         Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 24.dp)
+            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 20.dp)
         ) {
             // Top Navigation Tabs
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .glass(GlassVariant.DARK, 50.dp) // pill shape
+                    .glass(GlassVariant.DARK, 50.dp)
                     .padding(4.dp)
             ) {
                 tabs.forEachIndexed { index, title ->
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .background(if (selectedTab == index) themeAccentColor else Color.Transparent, RoundedCornerShape(50.dp))
+                            .background(
+                                if (selectedTab == index) themeAccentColor else Color.Transparent,
+                                RoundedCornerShape(50.dp)
+                            )
                             .clickable { selectedTab = index }
                             .padding(vertical = 10.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             title.uppercase(),
-                            style = ModulaTypography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 2.sp),
+                            style = ModulaTypography.labelSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 2.sp
+                            ),
                             color = if (selectedTab == index) ColorBg0 else TextMuted
                         )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
-            // Search Bar
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { 
-                    searchQuery = it 
-                    modsViewModel.search(it)
-                },
-                placeholder = { 
-                    Text("Search Modrinth...", color = TextMuted, style = ModulaTypography.labelSmall) 
-                },
-                modifier = Modifier.fillMaxWidth().height(52.dp).glass(GlassVariant.DARK, 12.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = Color.Transparent,
-                    unfocusedContainerColor = Color.Transparent,
-                    focusedBorderColor = Color.Transparent,
-                    unfocusedBorderColor = Color.Transparent
-                ),
-                shape = RoundedCornerShape(12.dp),
-                leadingIcon = { 
-                    if (isLoading) {
-                        CircularProgressIndicator(modifier = Modifier.size(20.dp), color = themeAccentColor, strokeWidth = 2.dp)
-                    } else {
-                        Icon(Icons.Rounded.Search, contentDescription = "Search", tint = TextMuted, modifier = Modifier.size(20.dp)) 
+            // Search Bar & Filter Controls (for Browse and Modpacks)
+            if (selectedTab == 0 || selectedTab == 2) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = {
+                        searchQuery = it
+                        modsViewModel.search(it)
+                    },
+                    placeholder = {
+                        Text(
+                            if (selectedTab == 0) "Search Modrinth mods..." else "Search Modrinth modpacks...",
+                            color = TextMuted,
+                            style = ModulaTypography.labelSmall
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth().height(50.dp).glass(GlassVariant.DARK, 12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent,
+                        focusedBorderColor = Color.Transparent,
+                        unfocusedBorderColor = Color.Transparent
+                    ),
+                    shape = RoundedCornerShape(12.dp),
+                    leadingIcon = {
+                        if (isLoadingMods || isLoadingModpacks) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                color = themeAccentColor,
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Icon(
+                                Icons.Rounded.Search,
+                                contentDescription = "Search",
+                                tint = TextMuted,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = {
+                                searchQuery = ""
+                                modsViewModel.search("")
+                            }) {
+                                Icon(Icons.Rounded.Close, contentDescription = "Clear", tint = TextMuted, modifier = Modifier.size(16.dp))
+                            }
+                        }
                     }
-                }
-            )
+                )
 
-            Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
-            if (selectedTab == 0) {
-                if (isLoading && mods.isEmpty()) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = themeAccentColor)
+                // Loader Filter Chips
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    val loaders = listOf("all", "fabric", "forge", "neoforge", "quilt")
+                    items(loaders) { loader ->
+                        val isSelected = selectedLoader.equals(loader, ignoreCase = true)
+                        GlassChip(
+                            text = loader.uppercase(),
+                            selected = isSelected,
+                            onClick = { modsViewModel.setLoader(loader) }
+                        )
                     }
-                } else if (errorMsg != null) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(errorMsg!!, color = Color.Red, style = ModulaTypography.labelSmall)
-                    }
-                } else if (mods.isEmpty()) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("No mods found.", color = TextMuted, style = ModulaTypography.labelSmall)
-                    }
-                } else {
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(2),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = 100.dp)
-                    ) {
-                        items(mods) { mod ->
-                            RealModCard(
-                                mod = mod,
-                                isInstalled = false, // TODO: Implement isInstalled check based on installed mods list
-                                onInstall = {
-                                    showVersionDialogForMod = mod
+
+                    // Optional MC version filter toggle
+                    val curVerName = currentVersion?.getVersionName()
+                    if (curVerName != null) {
+                        item {
+                            val isVerFiltered = selectedGameVersion == curVerName
+                            GlassChip(
+                                text = "MC: $curVerName",
+                                selected = isVerFiltered,
+                                onClick = {
+                                    modsViewModel.setGameVersion(if (isVerFiltered) null else curVerName)
                                 }
                             )
                         }
                     }
                 }
-            } else if (selectedTab == 1) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 32.dp)
-                        .glass(GlassVariant.DARK, 12.dp)
-                        .border(1.dp, Color.White.copy(alpha=0.1f), RoundedCornerShape(12.dp))
-                        .padding(32.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("NO MODS INSTALLED YET.", style = ModulaTypography.labelSmall.copy(letterSpacing=2.sp), color = TextMuted)
+
+                Spacer(modifier = Modifier.height(14.dp))
+            }
+
+            // Tab Content
+            when (selectedTab) {
+                0 -> {
+                    // TAB 0: Browse Mods
+                    if (isLoadingMods && mods.isEmpty()) {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(color = themeAccentColor)
+                        }
+                    } else if (errorMods != null && mods.isEmpty()) {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text(errorMods!!, color = Color.Red, style = ModulaTypography.labelSmall)
+                        }
+                    } else if (mods.isEmpty()) {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("No mods found.", color = TextMuted, style = ModulaTypography.labelSmall)
+                        }
+                    } else {
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(2),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(bottom = 90.dp)
+                        ) {
+                            items(mods) { mod ->
+                                val isModInstalled = installedMods.any { installed ->
+                                    installed.file.name.contains(mod.slug, ignoreCase = true) ||
+                                            installed.name.equals(mod.title, ignoreCase = true) ||
+                                            installed.id.equals(mod.slug, ignoreCase = true)
+                                }
+                                RealModCard(
+                                    mod = mod,
+                                    isInstalled = isModInstalled,
+                                    onInstall = { showVersionDialogForMod = mod }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                1 -> {
+                    // TAB 1: Installed Mods & Dependency Compatibility Inspector
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        // Header bar with mod count & refresh
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            val mcName = currentVersion?.getVersionName() ?: "Profile"
+                            Text(
+                                "INSTALLED MODS ($mcName)",
+                                style = ModulaTypography.labelSmall.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 2.sp
+                                ),
+                                color = Color.White.copy(alpha = 0.7f)
+                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (isLoadingInstalled) {
+                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), color = themeAccentColor, strokeWidth = 2.dp)
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                }
+                                GlassButton(
+                                    text = "REFRESH",
+                                    icon = Icons.Rounded.Refresh,
+                                    variant = GlassVariant.DARK,
+                                    onClick = {
+                                        val gameDir = currentVersion?.getGameDir()
+                                        modsViewModel.refreshInstalledMods(gameDir)
+                                        val mcVer = currentVersion?.getVersionName() ?: ""
+                                        val loader = currentVersion?.getVersionInfo()?.loaderInfo?.loader?.name
+                                        modsViewModel.validateInstalledMods(gameDir, mcVer, loader)
+                                    },
+                                    modifier = Modifier.height(28.dp)
+                                )
+                            }
+                        }
+
+                        // Compatibility Status Banner
+                        val issues = validationResult?.issues ?: emptyList()
+                        if (issues.isNotEmpty()) {
+                            GlassCard(
+                                variant = GlassVariant.DARK,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 14.dp)
+                                    .border(1.dp, Color(0xFFFFB300).copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                            ) {
+                                Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            Icons.Rounded.Warning,
+                                            contentDescription = null,
+                                            tint = Color(0xFFFFB300),
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            "DEPENDENCY WARNINGS (${issues.size})",
+                                            style = ModulaTypography.labelSmall.copy(
+                                                fontWeight = FontWeight.Bold,
+                                                letterSpacing = 1.sp
+                                            ),
+                                            color = Color(0xFFFFB300)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    issues.take(4).forEach { issue ->
+                                        Text(
+                                            "• ${issue.modName}: ${issue.description}",
+                                            style = ModulaTypography.labelSmall.copy(fontSize = 11.sp),
+                                            color = Color.White.copy(alpha = 0.85f),
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        } else if (installedMods.isNotEmpty()) {
+                            GlassCard(
+                                variant = GlassVariant.DARK,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 14.dp)
+                                    .border(1.dp, Color(0xFF4CAF50).copy(alpha = 0.35f), RoundedCornerShape(8.dp))
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.CheckCircle,
+                                        contentDescription = null,
+                                        tint = Color(0xFF4CAF50),
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        "All installed mods are compatible and satisfied.",
+                                        style = ModulaTypography.labelSmall.copy(fontSize = 11.sp),
+                                        color = Color(0xFF81C784)
+                                    )
+                                }
+                            }
+                        }
+
+                        // Installed Mods List
+                        if (installedMods.isEmpty() && !isLoadingInstalled) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                                    .glass(GlassVariant.DARK, 12.dp)
+                                    .padding(32.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Icon(
+                                        Icons.Rounded.ExtensionOff,
+                                        contentDescription = null,
+                                        tint = TextMuted,
+                                        modifier = Modifier.size(44.dp)
+                                    )
+                                    Spacer(modifier = Modifier.height(14.dp))
+                                    Text(
+                                        "NO MODS INSTALLED IN THIS PROFILE",
+                                        style = ModulaTypography.labelSmall.copy(
+                                            letterSpacing = 2.sp,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = TextMuted
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Text(
+                                        "Search Modrinth to install mods for Minecraft ${currentVersion?.getVersionName() ?: ""}.",
+                                        style = ModulaTypography.labelSmall.copy(fontSize = 11.sp),
+                                        color = TextSecondary
+                                    )
+                                    Spacer(modifier = Modifier.height(16.dp))
+                                    GlassButton(
+                                        text = "BROWSE MODS",
+                                        variant = GlassVariant.GOLD,
+                                        onClick = { selectedTab = 0 }
+                                    )
+                                }
+                            }
+                        } else {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize(),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                                contentPadding = PaddingValues(bottom = 90.dp)
+                            ) {
+                                items(installedMods, key = { it.file.absolutePath }) { mod ->
+                                    val isModDisabled = mod.file.isDisabled()
+                                    InstalledModCard(
+                                        mod = mod,
+                                        isDisabled = isModDisabled,
+                                        onToggle = {
+                                            modsViewModel.toggleMod(mod, currentVersion?.getGameDir())
+                                        },
+                                        onDelete = {
+                                            modToDelete = mod
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                2 -> {
+                    // TAB 2: Modpacks
+                    if (isLoadingModpacks && modpacks.isEmpty()) {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(color = themeAccentColor)
+                        }
+                    } else if (errorModpacks != null && modpacks.isEmpty()) {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text(errorModpacks!!, color = Color.Red, style = ModulaTypography.labelSmall)
+                        }
+                    } else if (modpacks.isEmpty()) {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("No modpacks found.", color = TextMuted, style = ModulaTypography.labelSmall)
+                        }
+                    } else {
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(1),
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(bottom = 90.dp)
+                        ) {
+                            items(modpacks) { pack ->
+                                ModpackCard(
+                                    pack = pack,
+                                    onInstall = { showVersionDialogForModpack = pack }
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
     }
-    
+
+    // Task Flow Dialog for Mod & Modpack Downloads
     if (downloadTasks.isNotEmpty()) {
         TitleTaskFlowDialog(
-            title = "Downloading Mod...",
+            title = "Downloading...",
             tasks = downloadTasks,
             onCancel = {
-                downloadTasks.forEach { com.movtery.zalithlauncher.coroutine.TaskSystem.cancelTask(it.task.id) }
+                downloadTasks.forEach { TaskSystem.cancelTask(it.task.id) }
                 downloadTasks = emptyList()
             }
         )
     }
 
+    // Version Selection Dialog for Single Mod
     if (showVersionDialogForMod != null) {
+        val targetMod = showVersionDialogForMod!!
         VersionSelectionDialog(
-            mod = showVersionDialogForMod!!,
+            mod = targetMod,
             isModpack = false,
             modsViewModel = modsViewModel,
             onDismiss = { showVersionDialogForMod = null },
@@ -189,19 +475,419 @@ fun ModsScreen(
                 showVersionDialogForMod = null
                 val targetGameDir = currentVersion?.getGameDir()
                 if (targetGameDir == null) {
-                    Toast.makeText(context, "Please select a game version in the Versions screen first.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "Please select a game version first.", Toast.LENGTH_SHORT).show()
                     return@VersionSelectionDialog
                 }
                 try {
-                    val task = modsViewModel.downloadMod(showVersionDialogForMod!!, selectedVersion, targetGameDir)
-                    val titledTask = com.movtery.zalithlauncher.coroutine.TitledTask(title = showVersionDialogForMod!!.title, task = task)
+                    val task = modsViewModel.downloadMod(targetMod, selectedVersion, targetGameDir)
+                    val titledTask = TitledTask(title = targetMod.title, task = task)
                     downloadTasks = downloadTasks + titledTask
-                    com.movtery.zalithlauncher.coroutine.TaskSystem.submitTask(task)
+                    TaskSystem.submitTask(task)
                 } catch (e: Exception) {
                     Toast.makeText(context, e.message, Toast.LENGTH_LONG).show()
                 }
             }
         )
+    }
+
+    // Version Selection Dialog for Modpack (.mrpack)
+    if (showVersionDialogForModpack != null) {
+        val targetPack = showVersionDialogForModpack!!
+        VersionSelectionDialog(
+            mod = targetPack,
+            isModpack = true,
+            modsViewModel = modsViewModel,
+            onDismiss = { showVersionDialogForModpack = null },
+            onVersionSelected = { selectedVersion ->
+                showVersionDialogForModpack = null
+                modsViewModel.downloadModpack(
+                    pack = targetPack,
+                    targetGameVersion = selectedVersion,
+                    context = context,
+                    scope = coroutineScope,
+                    onTasksUpdate = { tasks ->
+                        downloadTasks = tasks
+                    }
+                )
+            }
+        )
+    }
+
+    // Delete Confirmation Dialog
+    if (modToDelete != null) {
+        val mod = modToDelete!!
+        AlertDialog(
+            onDismissRequest = { modToDelete = null },
+            containerColor = Color(0xFF15151A),
+            title = {
+                Text("Delete Mod?", color = Color.White, style = ModulaTypography.titleLarge)
+            },
+            text = {
+                Text(
+                    "Are you sure you want to remove '${mod.name}' (${mod.file.name})? This will permanently delete the jar file.",
+                    color = TextSecondary,
+                    style = ModulaTypography.labelSmall
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        modsViewModel.deleteMod(mod, currentVersion?.getGameDir())
+                        modToDelete = null
+                        Toast.makeText(context, "Mod removed", Toast.LENGTH_SHORT).show()
+                    }
+                ) {
+                    Text("DELETE", color = Color(0xFFFF5252), fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { modToDelete = null }) {
+                    Text("CANCEL", color = TextSecondary)
+                }
+            }
+        )
+    }
+}
+
+@Composable
+fun InstalledModCard(
+    mod: LocalMod,
+    isDisabled: Boolean,
+    onToggle: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val themeAccentColor = LocalModulaColors.current.primary
+    val modIconBitmap = remember(mod.icon) {
+        mod.icon?.let { bytes ->
+            try {
+                android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+            } catch (e: Exception) {
+                null
+            }
+        }
+    }
+
+    GlassCard(
+        variant = GlassVariant.DARK,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Icon
+            if (modIconBitmap != null) {
+                Image(
+                    bitmap = modIconBitmap,
+                    contentDescription = mod.name,
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(8.dp)),
+                    contentScale = ContentScale.Crop
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .background(ColorBg4, RoundedCornerShape(8.dp))
+                        .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(8.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Rounded.Extension,
+                        contentDescription = null,
+                        tint = if (isDisabled) TextMuted else themeAccentColor,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            // Info
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        mod.name,
+                        style = ModulaTypography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        color = if (isDisabled) TextMuted else Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    // Loader badge
+                    Box(
+                        modifier = Modifier
+                            .background(Color.White.copy(alpha = 0.06f), RoundedCornerShape(4.dp))
+                            .padding(horizontal = 4.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            mod.loader.name.uppercase(),
+                            style = ModulaTypography.labelSmall.copy(fontSize = 8.sp, fontWeight = FontWeight.Bold),
+                            color = Color.White.copy(alpha = 0.6f)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(2.dp))
+
+                Text(
+                    "${mod.version ?: "v?"} • ${FileUtils.byteCountToDisplaySize(mod.fileSize)}",
+                    style = ModulaTypography.labelSmall.copy(fontSize = 10.sp),
+                    color = TextMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            // Action: Toggle Enable/Disable
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(if (isDisabled) Color.White.copy(alpha = 0.06f) else themeAccentColor.copy(alpha = 0.2f))
+                    .border(
+                        1.dp,
+                        if (isDisabled) Color.White.copy(alpha = 0.1f) else themeAccentColor.copy(alpha = 0.5f),
+                        RoundedCornerShape(6.dp)
+                    )
+                    .clickable { onToggle() }
+                    .padding(horizontal = 8.dp, vertical = 5.dp)
+            ) {
+                Text(
+                    if (isDisabled) "DISABLED" else "ENABLED",
+                    style = ModulaTypography.labelSmall.copy(
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 1.sp
+                    ),
+                    color = if (isDisabled) TextMuted else themeAccentColor
+                )
+            }
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            // Action: Delete
+            IconButton(
+                onClick = onDelete,
+                modifier = Modifier.size(32.dp)
+            ) {
+                Icon(
+                    Icons.Rounded.DeleteOutline,
+                    contentDescription = "Delete",
+                    tint = Color(0xFFFF5252).copy(alpha = 0.7f),
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun RealModCard(mod: ModrinthMod, isInstalled: Boolean, onInstall: () -> Unit) {
+    val downloadsFormatted = if (mod.downloads > 1000000) {
+        String.format(java.util.Locale.US, "%.1fM", mod.downloads / 1000000.0)
+    } else if (mod.downloads > 1000) {
+        String.format(java.util.Locale.US, "%.1fK", mod.downloads / 1000.0)
+    } else {
+        mod.downloads.toString()
+    }
+
+    val themeAccentColor = LocalModulaColors.current.primary
+
+    GlassCard(
+        variant = GlassVariant.DARK,
+        modifier = Modifier.fillMaxWidth().height(180.dp)
+    ) {
+        Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
+            if (mod.iconUrl != null) {
+                AsyncImage(
+                    model = mod.iconUrl,
+                    contentDescription = mod.title,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .border(1.dp, Color.White.copy(alpha = 0.05f), RoundedCornerShape(10.dp)),
+                    contentScale = ContentScale.Crop
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .background(ColorBg4, RoundedCornerShape(10.dp))
+                        .border(1.dp, Color.White.copy(alpha = 0.05f), RoundedCornerShape(10.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Rounded.GridView,
+                        contentDescription = null,
+                        tint = themeAccentColor,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                mod.title,
+                style = ModulaTypography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                "BY ${mod.author.uppercase()}",
+                style = ModulaTypography.labelSmall.copy(fontSize = 9.sp, letterSpacing = 1.5.sp),
+                color = TextMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            Spacer(modifier = Modifier.weight(1f))
+            Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.05f)))
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Rounded.Download,
+                        contentDescription = "Downloads",
+                        tint = TextSecondary,
+                        modifier = Modifier.size(11.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        downloadsFormatted,
+                        style = ModulaTypography.labelSmall.copy(fontSize = 10.sp),
+                        color = TextSecondary
+                    )
+                }
+
+                if (isInstalled) {
+                    Box(
+                        modifier = Modifier
+                            .background(Color(0xFF1B5E20).copy(alpha = 0.25f), RoundedCornerShape(4.dp))
+                            .border(1.dp, Color(0xFF4CAF50).copy(alpha = 0.4f), RoundedCornerShape(4.dp))
+                            .padding(horizontal = 6.dp, vertical = 4.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.Check, contentDescription = "Installed", tint = Color(0xFF4CAF50), modifier = Modifier.size(12.dp))
+                            Spacer(modifier = Modifier.width(3.dp))
+                            Text("GET", style = ModulaTypography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold), color = Color(0xFF4CAF50))
+                        }
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(30.dp)
+                            .glass(GlassVariant.DARK, 4.dp)
+                            .clickable { onInstall() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Rounded.Download, contentDescription = "Download", tint = Color.White, modifier = Modifier.size(15.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ModpackCard(pack: ModrinthMod, onInstall: () -> Unit) {
+    val themeAccentColor = LocalModulaColors.current.primary
+    val downloadsFormatted = if (pack.downloads > 1000000) {
+        String.format(java.util.Locale.US, "%.1fM", pack.downloads / 1000000.0)
+    } else if (pack.downloads > 1000) {
+        String.format(java.util.Locale.US, "%.1fK", pack.downloads / 1000.0)
+    } else {
+        pack.downloads.toString()
+    }
+
+    GlassCard(
+        variant = GlassVariant.DARK,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (pack.iconUrl != null) {
+                    AsyncImage(
+                        model = pack.iconUrl,
+                        contentDescription = pack.title,
+                        modifier = Modifier
+                            .size(54.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp)),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(54.dp)
+                            .background(ColorBg4, RoundedCornerShape(12.dp))
+                            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Rounded.Inventory2, contentDescription = null, tint = themeAccentColor, modifier = Modifier.size(26.dp))
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(14.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        pack.title,
+                        style = ModulaTypography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        "BY ${pack.author.uppercase()}",
+                        style = ModulaTypography.labelSmall.copy(fontSize = 9.sp, letterSpacing = 1.5.sp),
+                        color = TextMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Download, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(11.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(downloadsFormatted, style = ModulaTypography.labelSmall.copy(fontSize = 10.sp), color = TextSecondary)
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(10.dp))
+
+                GlassButton(
+                    text = "INSTALL",
+                    icon = Icons.Rounded.Download,
+                    variant = GlassVariant.GOLD,
+                    onClick = onInstall,
+                    modifier = Modifier.height(34.dp)
+                )
+            }
+
+            if (!pack.description.isNullOrEmpty()) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    pack.description,
+                    style = ModulaTypography.labelSmall.copy(fontSize = 11.sp, lineHeight = 16.sp),
+                    color = Color.White.copy(alpha = 0.7f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
     }
 }
 
@@ -214,7 +900,7 @@ fun VersionSelectionDialog(
     onVersionSelected: (String) -> Unit
 ) {
     var availableVersions by remember { mutableStateOf<List<String>?>(null) }
-    
+
     LaunchedEffect(mod) {
         availableVersions = if (isModpack) {
             modsViewModel.getAvailableGameVersionsForModpack(mod.projectId)
@@ -222,7 +908,7 @@ fun VersionSelectionDialog(
             modsViewModel.getAvailableGameVersionsForMod(mod.projectId)
         }
     }
-    
+
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Color(0xFF15151A),
@@ -231,18 +917,22 @@ fun VersionSelectionDialog(
         },
         text = {
             Column {
-                Text("Which Minecraft version do you want to download ${mod.title} for?", color = TextSecondary, style = ModulaTypography.labelSmall)
+                Text(
+                    "Which Minecraft version do you want to install ${mod.title} for?",
+                    color = TextSecondary,
+                    style = ModulaTypography.labelSmall
+                )
                 Spacer(modifier = Modifier.height(16.dp))
-                
+
                 if (availableVersions == null) {
                     Box(modifier = Modifier.fillMaxWidth().height(100.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = com.modulamobile.ui.theme.LocalModulaColors.current.primary)
+                        CircularProgressIndicator(color = LocalModulaColors.current.primary)
                     }
                 } else if (availableVersions!!.isEmpty()) {
                     Text("No versions found.", color = Color.Red, style = ModulaTypography.labelSmall)
                 } else {
                     LazyColumn(
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         items(availableVersions!!) { ver ->
@@ -263,74 +953,8 @@ fun VersionSelectionDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = TextSecondary)
+                Text("CANCEL", color = TextSecondary)
             }
         }
     )
-}
-
-@Composable
-fun RealModCard(mod: ModrinthMod, isInstalled: Boolean, onInstall: () -> Unit) {
-    val downloadsFormatted = if (mod.downloads > 1000000) {
-        String.format("%.1fM", mod.downloads / 1000000.0)
-    } else if (mod.downloads > 1000) {
-        String.format("%.1fK", mod.downloads / 1000.0)
-    } else {
-        mod.downloads.toString()
-    }
-    
-    val themeAccentColor = com.modulamobile.ui.theme.LocalModulaColors.current.primary
-
-    GlassCard(
-        variant = GlassVariant.DARK,
-        modifier = Modifier.fillMaxWidth().height(180.dp)
-    ) {
-        Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
-            if (mod.iconUrl != null) {
-                AsyncImage(
-                    model = mod.iconUrl,
-                    contentDescription = mod.title,
-                    modifier = Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).border(1.dp, Color.White.copy(alpha=0.05f), RoundedCornerShape(12.dp)),
-                    contentScale = ContentScale.Crop
-                )
-            } else {
-                Box(modifier = Modifier.size(48.dp).background(ColorBg4, RoundedCornerShape(12.dp)).border(1.dp, Color.White.copy(alpha=0.05f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.GridView, contentDescription = null, tint = themeAccentColor, modifier = Modifier.size(24.dp))
-                }
-            }
-            
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(mod.title, style = ModulaTypography.labelLarge.copy(fontWeight = FontWeight.Bold), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(modifier = Modifier.height(2.dp))
-            Text("BY ${mod.author.uppercase()}", style = ModulaTypography.labelSmall.copy(fontSize = 9.sp, letterSpacing = 2.sp), color = TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            
-            Spacer(modifier = Modifier.weight(1f))
-            Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha=0.05f)))
-            Spacer(modifier = Modifier.height(8.dp))
-            
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Download, contentDescription = "Downloads", tint = TextSecondary, modifier = Modifier.size(10.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(downloadsFormatted, style = ModulaTypography.labelSmall.copy(fontSize = 10.sp), color = TextSecondary)
-                }
-                
-                if (isInstalled) {
-                    Box(modifier = Modifier.size(32.dp).background(Color(0xFF1B5E20).copy(alpha=0.2f), CircleShape), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Check, contentDescription = "Installed", tint = Color(0xFF4CAF50), modifier = Modifier.size(16.dp))
-                    }
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .glass(GlassVariant.DARK, 4.dp)
-                            .clickable { onInstall() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Rounded.Download, contentDescription = "Download", tint = Color.White, modifier = Modifier.size(16.dp))
-                    }
-                }
-            }
-        }
-    }
 }

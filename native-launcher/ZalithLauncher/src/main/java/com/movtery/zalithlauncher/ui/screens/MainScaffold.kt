@@ -143,6 +143,7 @@ fun MainScaffold(
                         LaunchScreen(
                             onBack = { navController.popBackStack() },
                             onNavigateToVersions = { navController.navigate("versions") },
+                            onNavigateToMods = { navController.navigate("mods") },
                             launchGameViewModel = launchGameViewModel
                         )
                     }

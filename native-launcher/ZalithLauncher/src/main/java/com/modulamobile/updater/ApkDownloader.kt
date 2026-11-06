@@ -313,6 +313,7 @@ class ApkDownloader @Inject constructor(
                 header("User-Agent", "ModulaMobile/${BuildConfig.VERSION_NAME}")
                 timeout {
                     requestTimeoutMillis = null
+                    socketTimeoutMillis = 120_000
                 }
             }.execute { response ->
                 if (!response.status.isSuccess()) {
