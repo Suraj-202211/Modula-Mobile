@@ -69,7 +69,10 @@ object ModInstallationManager {
     fun installModSafely(
         tempStagingFile: File,
         destinationFile: File,
-        expectedSha1: String? = null
+        expectedSha1: String? = null,
+        enforceDependencies: Boolean = false,
+        modsDir: File? = null,
+        currentMinecraftVersion: String = ""
     ): Boolean {
         if (!tempStagingFile.exists() || tempStagingFile.length() == 0L) {
             if (tempStagingFile.exists()) tempStagingFile.delete()
@@ -82,6 +85,35 @@ object ModInstallationManager {
             if (!actualSha1.equals(expectedSha1.trim(), ignoreCase = true)) {
                 tempStagingFile.delete()
                 throw IllegalStateException("SHA-1 mismatch for ${destinationFile.name}: expected $expectedSha1, got $actualSha1. Existing mod preserved.")
+            }
+        }
+
+        // Mandatory dependency verification before file promotion
+        if (enforceDependencies && modsDir != null) {
+            val details = ModDependencyValidator.extractMetadataDetails(tempStagingFile)
+            if (details is MetadataExtractionResult.Success) {
+                val installedIds = mutableSetOf<String>()
+                modsDir.listFiles { f -> f.isFile && f.extension.equals("jar", ignoreCase = true) }?.forEach { jar ->
+                    if (jar.name != destinationFile.name && jar.name != tempStagingFile.name) {
+                        val metaList = ModDependencyValidator.extractMetadata(jar)
+                        metaList.forEach { m ->
+                            installedIds.add(m.modId.lowercase())
+                            m.provides.forEach { p -> installedIds.add(p.lowercase()) }
+                        }
+                    }
+                }
+                for (meta in details.metadataList) {
+                    for (dep in meta.requiredDependencies) {
+                        val lowerDep = dep.modId.lowercase()
+                        if (dep.mandatory && lowerDep != "minecraft" && !ModDependencyValidator.RUNTIME_PROVIDERS.contains(lowerDep)) {
+                            val isFabricAlias = lowerDep == "fabric" && (installedIds.contains("fabric-api") || installedIds.contains("fabricapi"))
+                            if (!installedIds.contains(lowerDep) && !isFabricAlias) {
+                                if (tempStagingFile.exists()) tempStagingFile.delete()
+                                throw IllegalStateException("Installation blocked: missing mandatory dependency '${dep.modId}' required by ${meta.name}")
+                            }
+                        }
+                    }
+                }
             }
         }
 

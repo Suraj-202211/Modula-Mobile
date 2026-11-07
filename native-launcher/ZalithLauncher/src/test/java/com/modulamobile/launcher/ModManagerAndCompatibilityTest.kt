@@ -1,5 +1,6 @@
 package com.modulamobile.launcher
 
+import com.modulamobile.mods.MetadataExtractionResult
 import com.modulamobile.mods.ModDependencyIssue
 import com.modulamobile.mods.ModDependencyValidator
 import com.modulamobile.mods.ModInstallationManager
@@ -365,6 +366,36 @@ class ModManagerAndCompatibilityTest {
         }
     }
 
+    @Test
+    fun testCompoundMinecraftVersionConstraint() {
+        val tempDir = createTempModsDir()
+        try {
+            createFakeFabricModJar(
+                File(tempDir, "ferritecore.jar"),
+                id = "ferritecore",
+                name = "FerriteCore",
+                depends = mapOf("minecraft" to ">=1.20 <1.21")
+            )
+
+            // 1.20.1 satisfies >=1.20 <1.21
+            val resultValid = ModDependencyValidator.validateMods(tempDir, currentMinecraftVersion = "1.20.1")
+            assertTrue("1.20.1 should satisfy >=1.20 <1.21", resultValid.isValid)
+            assertEquals(0, resultValid.issues.size)
+
+            // 1.19.2 violates >=1.20 <1.21
+            val resultInvalidLow = ModDependencyValidator.validateMods(tempDir, currentMinecraftVersion = "1.19.2")
+            assertFalse("1.19.2 should fail >=1.20 <1.21", resultInvalidLow.isValid)
+            assertEquals(1, resultInvalidLow.issues.filterIsInstance<ModDependencyIssue.IncompatibleMinecraftVersion>().size)
+
+            // 1.21 violates >=1.20 <1.21
+            val resultInvalidHigh = ModDependencyValidator.validateMods(tempDir, currentMinecraftVersion = "1.21")
+            assertFalse("1.21 should fail >=1.20 <1.21", resultInvalidHigh.isValid)
+            assertEquals(1, resultInvalidHigh.issues.filterIsInstance<ModDependencyIssue.IncompatibleMinecraftVersion>().size)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
     // ==========================================
     // B3. SHA-1 Integrity Tests
     // ==========================================
@@ -458,6 +489,75 @@ class ModManagerAndCompatibilityTest {
             assertTrue("Mod must exist", existingMod.exists())
             assertEquals("NEW_VERSION_0_90", existingMod.readText())
             assertFalse(stagingFile.exists())
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun testInstallationBlockedWhenMandatoryDependencyMissing() {
+        val tempDir = createTempModsDir()
+        try {
+            val stagingFile = File(tempDir, "sodium.jar.staging")
+            val destFile = File(tempDir, "sodium.jar")
+            createFakeFabricModJar(
+                file = stagingFile,
+                id = "sodium",
+                name = "Sodium",
+                depends = mapOf("fabric-api" to "*")
+            )
+
+            // fabric-api is missing in tempDir -> installation must be blocked
+            try {
+                ModInstallationManager.installModSafely(
+                    tempStagingFile = stagingFile,
+                    destinationFile = destFile,
+                    enforceDependencies = true,
+                    modsDir = tempDir
+                )
+                fail("Installation must be blocked when mandatory dependency is missing")
+            } catch (e: IllegalStateException) {
+                assertTrue(e.message?.contains("missing mandatory dependency 'fabric-api'") == true)
+            }
+
+            assertFalse("Destination must not be created when installation is blocked", destFile.exists())
+            assertFalse("Staging file must be cleaned up when installation is blocked", stagingFile.exists())
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun testInstallationAllowedWhenMandatoryDependencyPresent() {
+        val tempDir = createTempModsDir()
+        try {
+            // Install required dependency first
+            val depMod = File(tempDir, "fabric-api.jar")
+            createFakeFabricModJar(
+                file = depMod,
+                id = "fabric-api",
+                name = "Fabric API",
+                depends = emptyMap()
+            )
+
+            val stagingFile = File(tempDir, "sodium.jar.staging")
+            val destFile = File(tempDir, "sodium.jar")
+            createFakeFabricModJar(
+                file = stagingFile,
+                id = "sodium",
+                name = "Sodium",
+                depends = mapOf("fabric-api" to "*")
+            )
+
+            val installed = ModInstallationManager.installModSafely(
+                tempStagingFile = stagingFile,
+                destinationFile = destFile,
+                enforceDependencies = true,
+                modsDir = tempDir
+            )
+            assertTrue(installed)
+            assertTrue("Destination mod must exist after successful installation", destFile.exists())
+            assertFalse("Staging file must be removed", stagingFile.exists())
         } finally {
             tempDir.deleteRecursively()
         }
@@ -789,6 +889,337 @@ class ModManagerAndCompatibilityTest {
         val badJson = "{ \"modid\": \"broken\""
         val jsonRes = ModDependencyValidator.parseLegacyForgeMetadata(badJson)
         assertTrue("Malformed JSON must return empty list without crashing", jsonRes.isEmpty())
+    }
+
+    // ==========================================
+    // Phase 2.1: Transitional NeoForge, Manifest Resolution & Metadata Extraction Tests
+    // ==========================================
+    @Test
+    fun testTransitionalNeoForgeClassificationInModsToml() {
+        // Transitional NeoForge mods (1.20.1 - 1.20.4) store metadata in META-INF/mods.toml
+        // but declare dependencies on neoforge, and use type="required" or type="optional".
+        val toml = """
+            modLoader="javafml"
+            loaderVersion="[2,)"
+            license="The Unlicense"
+
+            [[mods]]
+            modId="appleskin"
+            version="${'$'}{file.jarVersion}"
+            displayName="AppleSkin"
+            description="Adds various food-related HUD improvements"
+
+            [[dependencies.appleskin]]
+                modId="neoforge"
+                type="required"
+                versionRange="[20.4,)"
+                ordering="NONE"
+                side="CLIENT"
+
+            [[dependencies.appleskin]]
+                modId="jei"
+                type="optional"
+                versionRange="[15.0,)"
+                ordering="AFTER"
+                side="CLIENT"
+        """.trimIndent()
+
+        val parsed = ModDependencyValidator.parseForgeToml(toml, "mods.toml", "forge")
+        assertEquals(1, parsed.size)
+        val mod = parsed[0]
+        assertEquals("appleskin", mod.modId)
+        assertEquals("AppleSkin", mod.name)
+        // Must be dynamically classified as neoforge, not forge
+        assertEquals("neoforge", mod.loaderType)
+        assertEquals("mods.toml", mod.sourceFormat)
+
+        // Verify type="required" vs type="optional"
+        val neoforgeDep = mod.requiredDependencies.find { it.modId == "neoforge" }
+        assertNotNull("neoforge must be a required dependency", neoforgeDep)
+        assertTrue(neoforgeDep!!.mandatory)
+        assertEquals("[20.4,)", neoforgeDep.versionRange)
+        assertEquals("NONE", neoforgeDep.ordering)
+
+        val jeiDep = mod.optionalDependencies.find { it.modId == "jei" }
+        assertNotNull("jei must be in optionalDependencies", jeiDep)
+        assertFalse(jeiDep!!.mandatory)
+        assertEquals("[15.0,)", jeiDep.versionRange)
+
+        // Confirm ordering="NONE" is not converted to a conflict
+        assertTrue("ordering=NONE must not be treated as a conflict", mod.conflictingDependencies.isEmpty())
+    }
+
+    @Test
+    fun testManifestImplementationVersionResolution() {
+        val tempJar = File.createTempFile("test_manifest_res", ".jar")
+        try {
+            val manifestContent = """
+                Manifest-Version: 1.0
+                Implementation-Title: AppleSkin
+                Implementation-Version: 2.5.1+mc1.20.4
+                Specification-Vendor: squeek
+            """.trimIndent() + "\n"
+
+            val tomlContent = """
+                modLoader="javafml"
+                loaderVersion="[2,)"
+
+                [[mods]]
+                modId="appleskin"
+                version="${'$'}{file.jarVersion}"
+                displayName="AppleSkin"
+
+                [[dependencies.appleskin]]
+                    modId="neoforge"
+                    type="required"
+                    versionRange="[20.4,)"
+            """.trimIndent()
+
+            ZipOutputStream(FileOutputStream(tempJar)).use { zos ->
+                zos.putNextEntry(ZipEntry("META-INF/MANIFEST.MF"))
+                zos.write(manifestContent.toByteArray(Charsets.UTF_8))
+                zos.closeEntry()
+
+                zos.putNextEntry(ZipEntry("META-INF/mods.toml"))
+                zos.write(tomlContent.toByteArray(Charsets.UTF_8))
+                zos.closeEntry()
+            }
+
+            val result = ModDependencyValidator.extractMetadataDetails(tempJar)
+            assertTrue("Expected Success, got: $result", result is MetadataExtractionResult.Success)
+            val metas = (result as MetadataExtractionResult.Success).metadataList
+            assertEquals(1, metas.size)
+            val meta = metas[0]
+            assertEquals("appleskin", meta.modId)
+            assertEquals("neoforge", meta.loaderType)
+            assertEquals("2.5.1+mc1.20.4", meta.version)
+            assertFalse("Resolved version must not be flagged as placeholder", meta.isPlaceholderVersion)
+        } finally {
+            tempJar.delete()
+        }
+    }
+
+    @Test
+    fun testUnresolvedVersionPlaceholderPreservedWhenManifestMissing() {
+        val tempJar = File.createTempFile("test_unresolved_placeholder", ".jar")
+        try {
+            val tomlContent = """
+                modLoader="javafml"
+                loaderVersion="[47,)"
+
+                [[mods]]
+                modId="unresolved_mod"
+                version="${'$'}{file.jarVersion}"
+                displayName="Unresolved Mod"
+
+                [[dependencies.unresolved_mod]]
+                    modId="forge"
+                    mandatory=true
+                    versionRange="[47.0,)"
+            """.trimIndent()
+
+            ZipOutputStream(FileOutputStream(tempJar)).use { zos ->
+                zos.putNextEntry(ZipEntry("META-INF/mods.toml"))
+                zos.write(tomlContent.toByteArray(Charsets.UTF_8))
+                zos.closeEntry()
+            }
+
+            val result = ModDependencyValidator.extractMetadataDetails(tempJar)
+            assertTrue(result is MetadataExtractionResult.Success)
+            val meta = (result as MetadataExtractionResult.Success).metadataList[0]
+            assertEquals("unresolved_mod", meta.modId)
+            assertEquals("${'$'}{file.jarVersion}", meta.version)
+            assertTrue("Unresolved placeholder must be flagged", meta.isPlaceholderVersion)
+        } finally {
+            tempJar.delete()
+        }
+    }
+
+    @Test
+    fun testMetadataExtractionResultDistinguishesMalformedVsNoMetadata() {
+        val tempValidJar = File.createTempFile("valid_mod", ".jar")
+        val tempEmptyJar = File.createTempFile("empty_archive", ".jar")
+        val tempMalformedTomlJar = File.createTempFile("malformed_toml", ".jar")
+        val tempMalformedJsonJar = File.createTempFile("malformed_json", ".jar")
+
+        try {
+            // 1. Valid archive
+            createFakeFabricModJar(tempValidJar, "fabric_test", "Fabric Test", emptyMap())
+            val validRes = ModDependencyValidator.extractMetadataDetails(tempValidJar)
+            assertTrue(validRes is MetadataExtractionResult.Success)
+            assertEquals("fabric_test", (validRes as MetadataExtractionResult.Success).metadataList[0].modId)
+
+            // 2. Archive with NO mod metadata (e.g. regular zip with dummy class)
+            ZipOutputStream(FileOutputStream(tempEmptyJar)).use { zos ->
+                zos.putNextEntry(ZipEntry("com/example/TestClass.class"))
+                zos.write(byteArrayOf(0xCA.toByte(), 0xFE.toByte(), 0xBA.toByte(), 0xBE.toByte()))
+                zos.closeEntry()
+            }
+            val emptyRes = ModDependencyValidator.extractMetadataDetails(tempEmptyJar)
+            assertEquals(MetadataExtractionResult.NoMetadataFound, emptyRes)
+
+            // 3. Archive with malformed TOML
+            ZipOutputStream(FileOutputStream(tempMalformedTomlJar)).use { zos ->
+                zos.putNextEntry(ZipEntry("META-INF/mods.toml"))
+                zos.write("[[mods] invalid syntax [[[ not valid toml".toByteArray(Charsets.UTF_8))
+                zos.closeEntry()
+            }
+            val malformedTomlRes = ModDependencyValidator.extractMetadataDetails(tempMalformedTomlJar)
+            assertTrue(malformedTomlRes is MetadataExtractionResult.MalformedMetadata)
+            val tomlError = malformedTomlRes as MetadataExtractionResult.MalformedMetadata
+            assertEquals("META-INF/mods.toml", tomlError.entryName)
+            assertTrue(tomlError.errorReason.isNotEmpty())
+
+            // 4. Archive with malformed Fabric JSON
+            ZipOutputStream(FileOutputStream(tempMalformedJsonJar)).use { zos ->
+                zos.putNextEntry(ZipEntry("fabric.mod.json"))
+                zos.write("{ id: broken json without quotes".toByteArray(Charsets.UTF_8))
+                zos.closeEntry()
+            }
+            val malformedJsonRes = ModDependencyValidator.extractMetadataDetails(tempMalformedJsonJar)
+            assertTrue(malformedJsonRes is MetadataExtractionResult.MalformedMetadata)
+            val jsonError = malformedJsonRes as MetadataExtractionResult.MalformedMetadata
+            assertEquals("fabric.mod.json", jsonError.entryName)
+            assertTrue(jsonError.errorReason.isNotEmpty())
+        } finally {
+            tempValidJar.delete()
+            tempEmptyJar.delete()
+            tempMalformedTomlJar.delete()
+            tempMalformedJsonJar.delete()
+        }
+    }
+
+    // ==========================================
+    // Stage 3: UI Diagnostic Badges & Validation Invariants
+    // ==========================================
+    @Test
+    fun testValidationDetectsMalformedMetadataIssue() {
+        val tempDir = createTempModsDir()
+        try {
+            // Mod A: Valid fabric mod
+            val validMod = File(tempDir, "valid-mod.jar")
+            createFakeFabricModJar(validMod, "valid_mod", "Valid Mod", emptyMap())
+
+            // Mod B: Malformed TOML mod
+            val badTomlMod = File(tempDir, "corrupted-toml.jar")
+            ZipOutputStream(FileOutputStream(badTomlMod)).use { zos ->
+                zos.putNextEntry(ZipEntry("META-INF/mods.toml"))
+                zos.write("[[mods invalid toml syntax".toByteArray(Charsets.UTF_8))
+                zos.closeEntry()
+            }
+
+            // Mod C: Plain archive without metadata (NoMetadataFound)
+            val plainJar = File(tempDir, "plain-helper.jar")
+            ZipOutputStream(FileOutputStream(plainJar)).use { zos ->
+                zos.putNextEntry(ZipEntry("com/example/Helper.class"))
+                zos.write(byteArrayOf(1, 2, 3))
+                zos.closeEntry()
+            }
+
+            val result = ModDependencyValidator.validateMods(tempDir, currentMinecraftVersion = "1.20.1")
+            assertFalse("Validation should report issues when malformed mod exists", result.isValid)
+            assertEquals(3, result.scannedModCount)
+
+            val malformedIssue = result.issues.filterIsInstance<ModDependencyIssue.MalformedMetadata>().firstOrNull()
+            assertNotNull("Must report MalformedMetadata issue", malformedIssue)
+            assertEquals("corrupted-toml.jar", malformedIssue!!.modName)
+            assertEquals("META-INF/mods.toml", malformedIssue.entryName)
+
+            // Plain archive must NOT emit malformed issue
+            val plainIssues = result.issues.filter { it.modName.contains("plain") }
+            assertTrue("Plain archive with no metadata must not emit malformed issue", plainIssues.isEmpty())
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun testValidationConflictBadgeVsOrderingNoneInvariant() {
+        val tempDir = createTempModsDir()
+        try {
+            // Mod A: Declares ordering=NONE towards Mod B (MUST NOT be treated as conflict)
+            val modA = File(tempDir, "mod-a.jar")
+            val tomlA = """
+                modLoader="javafml"
+                loaderVersion="[47,)"
+
+                [[mods]]
+                modId="mod_a"
+                version="1.0.0"
+                displayName="Mod A"
+
+                [[dependencies.mod_a]]
+                modId="mod_b"
+                mandatory=false
+                versionRange="[1.0,)"
+                ordering="NONE"
+            """.trimIndent()
+            createFakeForgeModJar(modA, tomlA)
+
+            // Mod B: Regular mod
+            val modB = File(tempDir, "mod-b.jar")
+            val tomlB = """
+                modLoader="javafml"
+                loaderVersion="[47,)"
+
+                [[mods]]
+                modId="mod_b"
+                version="1.0.0"
+                displayName="Mod B"
+            """.trimIndent()
+            createFakeForgeModJar(modB, tomlB)
+
+            val result = ModDependencyValidator.validateMods(tempDir, currentMinecraftVersion = "1.20.1")
+            assertTrue("Ordering=NONE must not be treated as a conflict or issue", result.isValid)
+            assertTrue("No conflicts should be reported", result.issues.none { it is ModDependencyIssue.Conflict })
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun testValidationExplicitIncompatibilityEmitsConflictIssue() {
+        val tempDir = createTempModsDir()
+        try {
+            // Mod A: Declares incompatible = true with Mod B
+            val modA = File(tempDir, "mod-a.jar")
+            val tomlA = """
+                modLoader="javafml"
+                loaderVersion="[47,)"
+
+                [[mods]]
+                modId="mod_a"
+                version="1.0.0"
+                displayName="Mod A"
+
+                [[dependencies.mod_a]]
+                modId="mod_b"
+                incompatible=true
+            """.trimIndent()
+            createFakeForgeModJar(modA, tomlA)
+
+            // Mod B: Installed alongside Mod A
+            val modB = File(tempDir, "mod-b.jar")
+            val tomlB = """
+                modLoader="javafml"
+                loaderVersion="[47,)"
+
+                [[mods]]
+                modId="mod_b"
+                version="1.0.0"
+                displayName="Mod B"
+            """.trimIndent()
+            createFakeForgeModJar(modB, tomlB)
+
+            val result = ModDependencyValidator.validateMods(tempDir, currentMinecraftVersion = "1.20.1")
+            assertFalse("Incompatible mod installed must fail validation", result.isValid)
+            val conflict = result.issues.filterIsInstance<ModDependencyIssue.Conflict>().firstOrNull()
+            assertNotNull("Must emit Conflict issue", conflict)
+            assertEquals("Mod A", conflict!!.modName)
+            assertEquals("mod_b", conflict.conflictingModId)
+        } finally {
+            tempDir.deleteRecursively()
+        }
     }
 
     // ==========================================

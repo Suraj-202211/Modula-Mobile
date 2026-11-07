@@ -75,6 +75,7 @@ fun ModsScreen(
 
     // Refresh installed mods and validate on version change or tab switch
     LaunchedEffect(currentVersion, selectedTab) {
+        modsViewModel.clearValidation()
         val gameDir = currentVersion?.getGameDir()
         modsViewModel.refreshInstalledMods(gameDir)
         val mcVer = currentVersion?.getVersionName() ?: ""
@@ -285,9 +286,52 @@ fun ModsScreen(
                             }
                         }
 
-                        // Compatibility Status Banner
+                        // Compatibility Status Banners (Separated Conflicts vs Warnings)
                         val issues = validationResult?.issues ?: emptyList()
-                        if (issues.isNotEmpty()) {
+                        val conflicts = issues.filterIsInstance<com.modulamobile.mods.ModDependencyIssue.Conflict>()
+                        val warnings = issues.filter { it !is com.modulamobile.mods.ModDependencyIssue.Conflict }
+
+                        if (conflicts.isNotEmpty()) {
+                            GlassCard(
+                                variant = GlassVariant.DARK,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 10.dp)
+                                    .border(1.dp, Color(0xFFFF5252).copy(alpha = 0.6f), RoundedCornerShape(8.dp))
+                            ) {
+                                Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            Icons.Rounded.Warning,
+                                            contentDescription = null,
+                                            tint = Color(0xFFFF5252),
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            "MOD CONFLICTS DETECTED (${conflicts.size})",
+                                            style = ModulaTypography.labelSmall.copy(
+                                                fontWeight = FontWeight.Bold,
+                                                letterSpacing = 1.sp
+                                            ),
+                                            color = Color(0xFFFF5252)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    conflicts.take(4).forEach { conflict ->
+                                        Text(
+                                            "• ${conflict.modName}: ${conflict.description}",
+                                            style = ModulaTypography.labelSmall.copy(fontSize = 11.sp),
+                                            color = Color.White.copy(alpha = 0.9f),
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        if (warnings.isNotEmpty()) {
                             GlassCard(
                                 variant = GlassVariant.DARK,
                                 modifier = Modifier
@@ -305,7 +349,7 @@ fun ModsScreen(
                                         )
                                         Spacer(modifier = Modifier.width(8.dp))
                                         Text(
-                                            "DEPENDENCY WARNINGS (${issues.size})",
+                                            "DEPENDENCY WARNINGS (${warnings.size})",
                                             style = ModulaTypography.labelSmall.copy(
                                                 fontWeight = FontWeight.Bold,
                                                 letterSpacing = 1.sp
@@ -314,7 +358,7 @@ fun ModsScreen(
                                         )
                                     }
                                     Spacer(modifier = Modifier.height(6.dp))
-                                    issues.take(4).forEach { issue ->
+                                    warnings.take(4).forEach { issue ->
                                         Text(
                                             "• ${issue.modName}: ${issue.description}",
                                             style = ModulaTypography.labelSmall.copy(fontSize = 11.sp),
@@ -325,7 +369,7 @@ fun ModsScreen(
                                     }
                                 }
                             }
-                        } else if (installedMods.isNotEmpty()) {
+                        } else if (conflicts.isEmpty() && installedMods.isNotEmpty()) {
                             GlassCard(
                                 variant = GlassVariant.DARK,
                                 modifier = Modifier
@@ -401,11 +445,20 @@ fun ModsScreen(
                             ) {
                                 items(installedMods, key = { it.file.absolutePath }) { mod ->
                                     val isModDisabled = mod.file.isDisabled()
+                                    val modIssues = issues.filter { issue ->
+                                        issue.modName.equals(mod.name, ignoreCase = true) ||
+                                        issue.modName.equals(mod.id, ignoreCase = true) ||
+                                        issue.modName.equals(mod.file.name, ignoreCase = true) ||
+                                        issue.modName.equals(mod.file.nameWithoutExtension, ignoreCase = true)
+                                    }
                                     InstalledModCard(
                                         mod = mod,
                                         isDisabled = isModDisabled,
+                                        issues = modIssues,
                                         onToggle = {
-                                            modsViewModel.toggleMod(mod, currentVersion?.getGameDir())
+                                            val mcVer = currentVersion?.getVersionName() ?: ""
+                                            val loader = currentVersion?.getVersionInfo()?.loaderInfo?.loader?.name
+                                            modsViewModel.toggleMod(mod, currentVersion?.getGameDir(), mcVer, loader)
                                         },
                                         onDelete = {
                                             modToDelete = mod
@@ -532,7 +585,9 @@ fun ModsScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        modsViewModel.deleteMod(mod, currentVersion?.getGameDir())
+                        val mcVer = currentVersion?.getVersionName() ?: ""
+                        val loader = currentVersion?.getVersionInfo()?.loaderInfo?.loader?.name
+                        modsViewModel.deleteMod(mod, currentVersion?.getGameDir(), mcVer, loader)
                         modToDelete = null
                         Toast.makeText(context, "Mod removed", Toast.LENGTH_SHORT).show()
                     }
@@ -553,6 +608,7 @@ fun ModsScreen(
 fun InstalledModCard(
     mod: LocalMod,
     isDisabled: Boolean,
+    issues: List<com.modulamobile.mods.ModDependencyIssue> = emptyList(),
     onToggle: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -567,9 +623,21 @@ fun InstalledModCard(
         }
     }
 
+    val hasConflicts = issues.any { it is com.modulamobile.mods.ModDependencyIssue.Conflict }
+    val hasMissing = issues.any { it is com.modulamobile.mods.ModDependencyIssue.MissingDependency }
+    val hasIncompatibleMc = issues.any { it is com.modulamobile.mods.ModDependencyIssue.IncompatibleMinecraftVersion }
+    val hasMalformed = issues.any { it is com.modulamobile.mods.ModDependencyIssue.MalformedMetadata }
+
+    val cardBorderModifier = when {
+        hasConflicts -> Modifier.border(1.dp, Color(0xFFFF5252).copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+        hasMalformed -> Modifier.border(1.dp, Color(0xFFE040FB).copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+        hasMissing || hasIncompatibleMc -> Modifier.border(1.dp, Color(0xFFFFB300).copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+        else -> Modifier
+    }
+
     GlassCard(
         variant = GlassVariant.DARK,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth().then(cardBorderModifier)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -597,7 +665,7 @@ fun InstalledModCard(
                     Icon(
                         Icons.Rounded.Extension,
                         contentDescription = null,
-                        tint = if (isDisabled) TextMuted else themeAccentColor,
+                        tint = if (isDisabled) TextMuted else if (hasConflicts) Color(0xFFFF5252) else themeAccentColor,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -640,6 +708,113 @@ fun InstalledModCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+
+                // Render diagnostic issue badges if present
+                if (issues.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        issues.forEach { issue ->
+                            when (issue) {
+                                is com.modulamobile.mods.ModDependencyIssue.Conflict -> {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier
+                                            .background(Color(0xFFFF5252).copy(alpha = 0.15f), RoundedCornerShape(4.dp))
+                                            .border(1.dp, Color(0xFFFF5252).copy(alpha = 0.5f), RoundedCornerShape(4.dp))
+                                            .padding(horizontal = 5.dp, vertical = 2.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.Warning,
+                                            contentDescription = null,
+                                            tint = Color(0xFFFF5252),
+                                            modifier = Modifier.size(10.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(3.dp))
+                                        Text(
+                                            "CONFLICT: ${issue.conflictingModId.uppercase()}",
+                                            style = ModulaTypography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
+                                            color = Color(0xFFFF8A80),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                is com.modulamobile.mods.ModDependencyIssue.MissingDependency -> {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier
+                                            .background(Color(0xFFFFB300).copy(alpha = 0.15f), RoundedCornerShape(4.dp))
+                                            .border(1.dp, Color(0xFFFFB300).copy(alpha = 0.5f), RoundedCornerShape(4.dp))
+                                            .padding(horizontal = 5.dp, vertical = 2.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.Warning,
+                                            contentDescription = null,
+                                            tint = Color(0xFFFFB300),
+                                            modifier = Modifier.size(10.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(3.dp))
+                                        Text(
+                                            "REQUIRES: ${issue.requiredModId.uppercase()}${if (issue.versionRange.isNotEmpty()) " (${issue.versionRange})" else ""}",
+                                            style = ModulaTypography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
+                                            color = Color(0xFFFFD54F),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                is com.modulamobile.mods.ModDependencyIssue.IncompatibleMinecraftVersion -> {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier
+                                            .background(Color(0xFFFF9800).copy(alpha = 0.15f), RoundedCornerShape(4.dp))
+                                            .border(1.dp, Color(0xFFFF9800).copy(alpha = 0.5f), RoundedCornerShape(4.dp))
+                                            .padding(horizontal = 5.dp, vertical = 2.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.Info,
+                                            contentDescription = null,
+                                            tint = Color(0xFFFF9800),
+                                            modifier = Modifier.size(10.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(3.dp))
+                                        Text(
+                                            "REQUIRES MC ${issue.requiredMcVersion}",
+                                            style = ModulaTypography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
+                                            color = Color(0xFFFFB74D),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                is com.modulamobile.mods.ModDependencyIssue.MalformedMetadata -> {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier
+                                            .background(Color(0xFFE040FB).copy(alpha = 0.15f), RoundedCornerShape(4.dp))
+                                            .border(1.dp, Color(0xFFE040FB).copy(alpha = 0.5f), RoundedCornerShape(4.dp))
+                                            .padding(horizontal = 5.dp, vertical = 2.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.ReportProblem,
+                                            contentDescription = null,
+                                            tint = Color(0xFFE040FB),
+                                            modifier = Modifier.size(10.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(3.dp))
+                                        Text(
+                                            "MALFORMED: ${issue.entryName}",
+                                            style = ModulaTypography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
+                                            color = Color(0xFFEA80FC),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.width(8.dp))

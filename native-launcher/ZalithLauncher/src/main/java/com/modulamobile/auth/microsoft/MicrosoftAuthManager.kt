@@ -2,6 +2,7 @@ package com.modulamobile.auth.microsoft
 
 import android.app.Activity
 import android.content.Context
+import android.util.Log
 import com.microsoft.identity.client.*
 import com.microsoft.identity.client.exception.MsalException
 import com.movtery.zalithlauncher.R
@@ -20,22 +21,49 @@ import kotlin.coroutines.resume
 class MicrosoftAuthManager @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
+    companion object {
+        private const val TAG = "MicrosoftAuth"
+        private const val PLACEHOLDER_CLIENT_ID = "YOUR_CLIENT_ID_HERE"
+    }
+
     private var msalApp: ISingleAccountPublicClientApplication? = null
 
     // We use Ktor for network requests
     private val httpClient = HttpClient()
 
+    /**
+     * Checks if MSAL configuration in res/raw/msal_config.json contains a real, registered client ID
+     * rather than an unconfigured placeholder.
+     */
+    fun isMsalConfigured(): Boolean {
+        return try {
+            val jsonString = context.resources.openRawResource(R.raw.msal_config).bufferedReader().use { it.readText() }
+            val json = JSONObject(jsonString)
+            val clientId = json.optString("client_id", "")
+            clientId.isNotBlank() && !clientId.contains(PLACEHOLDER_CLIENT_ID)
+        } catch (e: Exception) {
+            false
+        }
+    }
+
     suspend fun initialize() = suspendCancellableCoroutine<Boolean> { cont ->
+        if (!isMsalConfigured()) {
+            Log.i(TAG, "Microsoft MSAL authentication is unconfigured (client_id is placeholder). Skipping initialization.")
+            cont.resume(false)
+            return@suspendCancellableCoroutine
+        }
+
         PublicClientApplication.createSingleAccountPublicClientApplication(
             context,
             R.raw.msal_config,
             object : IPublicClientApplication.ISingleAccountApplicationCreatedListener {
                 override fun onCreated(application: ISingleAccountPublicClientApplication) {
                     msalApp = application
+                    Log.i(TAG, "Microsoft MSAL application initialized successfully.")
                     cont.resume(true)
                 }
                 override fun onError(exception: MsalException) {
-                    exception.printStackTrace()
+                    Log.w(TAG, "Microsoft MSAL initialization failed: ${exception.message}")
                     cont.resume(false)
                 }
             }
@@ -44,7 +72,8 @@ class MicrosoftAuthManager @Inject constructor(
 
     suspend fun signIn(activity: Activity): MicrosoftSignInResult = suspendCancellableCoroutine { cont ->
         val app = msalApp ?: run {
-            cont.resume(MicrosoftSignInResult.Error("MSAL not initialized"))
+            Log.w(TAG, "Sign-in requested but MSAL is not configured or initialized.")
+            cont.resume(MicrosoftSignInResult.Error("Microsoft authentication is not configured"))
             return@suspendCancellableCoroutine
         }
 
@@ -59,7 +88,7 @@ class MicrosoftAuthManager @Inject constructor(
                     cont.resume(MicrosoftSignInResult.Success(result.accessToken))
                 }
                 override fun onError(exception: MsalException) {
-                    exception.printStackTrace()
+                    Log.w(TAG, "Microsoft MSAL sign-in failed: ${exception.message}")
                     cont.resume(MicrosoftSignInResult.Error(exception.message ?: "Sign in failed"))
                 }
                 override fun onCancel() {
@@ -156,7 +185,7 @@ class MicrosoftAuthManager @Inject constructor(
             )
 
         } catch (e: Exception) {
-            e.printStackTrace()
+            Log.w(TAG, "Minecraft token exchange failed: ${e.message}")
             MinecraftTokenResult.Error(e.message ?: "Auth failed")
         }
     }

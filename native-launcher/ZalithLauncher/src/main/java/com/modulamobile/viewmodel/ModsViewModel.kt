@@ -133,7 +133,12 @@ class ModsViewModel @Inject constructor(
         }
     }
 
-    fun toggleMod(mod: com.movtery.zalithlauncher.game.version.mod.LocalMod, gameDir: java.io.File?) {
+    fun toggleMod(
+        mod: com.movtery.zalithlauncher.game.version.mod.LocalMod,
+        gameDir: java.io.File?,
+        mcVersion: String = "",
+        loader: String? = null
+    ) {
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {
                 if (gameDir != null) {
@@ -147,13 +152,21 @@ class ModsViewModel @Inject constructor(
                     }
                 }
                 refreshInstalledMods(gameDir)
+                if (gameDir != null) {
+                    validateInstalledMods(gameDir, mcVersion, loader)
+                }
             } catch (e: Exception) {
                 Log.e("MODULA_MODS", "Failed to toggle mod: ${e.message}", e)
             }
         }
     }
 
-    fun deleteMod(mod: com.movtery.zalithlauncher.game.version.mod.LocalMod, gameDir: java.io.File?) {
+    fun deleteMod(
+        mod: com.movtery.zalithlauncher.game.version.mod.LocalMod,
+        gameDir: java.io.File?,
+        mcVersion: String = "",
+        loader: String? = null
+    ) {
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {
                 if (gameDir != null) {
@@ -163,10 +176,17 @@ class ModsViewModel @Inject constructor(
                     mod.file.delete()
                 }
                 refreshInstalledMods(gameDir)
+                if (gameDir != null) {
+                    validateInstalledMods(gameDir, mcVersion, loader)
+                }
             } catch (e: Exception) {
                 Log.e("MODULA_MODS", "Failed to delete mod: ${e.message}", e)
             }
         }
+    }
+
+    fun clearValidation() {
+        _validationResult.value = null
     }
 
     fun validateInstalledMods(gameDir: java.io.File?, mcVersion: String, loader: String?) {
@@ -314,7 +334,10 @@ class ModsViewModel @Inject constructor(
                     com.modulamobile.mods.ModInstallationManager.installModSafely(
                         tempStagingFile = stagingFile,
                         destinationFile = outputFile,
-                        expectedSha1 = file.hashes.sha1.takeIf { !it.isNullOrEmpty() }
+                        expectedSha1 = file.hashes.sha1.takeIf { !it.isNullOrEmpty() },
+                        enforceDependencies = true,
+                        modsDir = modsDir,
+                        currentMinecraftVersion = targetGameVersion
                     )
                     
                     task.updateProgress(1f, null)

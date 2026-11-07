@@ -233,18 +233,6 @@
                 android:resource="@xml/update_provider_paths" />
         </provider>
 
-        <activity
-            android:name="com.microsoft.identity.client.BrowserTabActivity"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW"/>
-                <category android:name="android.intent.category.DEFAULT"/>
-                <category android:name="android.intent.category.BROWSABLE"/>
-                <data
-                    android:scheme="msalYOUR_CLIENT_ID_HERE"
-                    android:host="auth"/>
-            </intent-filter>
-        </activity>
     </application>
     <queries>
         <package android:name="net.kdt.pojavlaunch.ffmpeg"/>

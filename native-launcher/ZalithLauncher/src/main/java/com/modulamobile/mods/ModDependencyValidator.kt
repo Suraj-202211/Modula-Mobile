@@ -40,6 +40,15 @@ sealed interface ModDependencyIssue {
         override val description: String
             get() = "Conflicts with installed mod '$conflictingModId'."
     }
+
+    data class MalformedMetadata(
+        override val modName: String,
+        val entryName: String,
+        val errorReason: String
+    ) : ModDependencyIssue {
+        override val description: String
+            get() = "Malformed metadata in '$entryName': $errorReason"
+    }
 }
 
 data class ModValidationResult(
@@ -68,7 +77,16 @@ data class UnifiedModMetadata(
     val conflictingDependencies: List<String> = emptyList(),
     val provides: List<String> = emptyList(),
     val sourceFormat: String // "fabric.mod.json", "mods.toml", "neoforge.mods.toml", "mcmod.info", "quilt.mod.json", "fallback"
-)
+) {
+    val isPlaceholderVersion: Boolean
+        get() = version.contains("\${") && version.contains("}")
+}
+
+sealed class MetadataExtractionResult {
+    data class Success(val metadataList: List<UnifiedModMetadata>) : MetadataExtractionResult()
+    object NoMetadataFound : MetadataExtractionResult()
+    data class MalformedMetadata(val entryName: String, val errorReason: String) : MetadataExtractionResult()
+}
 
 object ModDependencyValidator {
     private val gson = Gson()
@@ -104,27 +122,39 @@ object ModDependencyValidator {
         // First pass: index all installed and enabled mod IDs and provides
         val installedModIds = mutableSetOf<String>()
         val parsedMetadataList = mutableListOf<UnifiedModMetadata>()
+        val issues = mutableListOf<ModDependencyIssue>()
 
         for (jar in jarFiles) {
-            val metas = extractMetadata(jar)
-            if (metas.isNotEmpty()) {
-                for (meta in metas) {
-                    val lowerId = meta.modId.lowercase()
-                    if (lowerId.isNotEmpty()) {
-                        installedModIds.add(lowerId)
+            when (val extraction = extractMetadataDetails(jar)) {
+                is MetadataExtractionResult.Success -> {
+                    for (meta in extraction.metadataList) {
+                        val lowerId = meta.modId.lowercase()
+                        if (lowerId.isNotEmpty()) {
+                            installedModIds.add(lowerId)
+                        }
+                        meta.provides.forEach { p ->
+                            installedModIds.add(p.lowercase())
+                        }
+                        parsedMetadataList.add(meta)
                     }
-                    meta.provides.forEach { p ->
-                        installedModIds.add(p.lowercase())
-                    }
-                    parsedMetadataList.add(meta)
                 }
-            } else {
-                val fallbackId = jar.nameWithoutExtension.lowercase().replace(Regex("[^a-z0-9_-]"), "")
-                installedModIds.add(fallbackId)
+                is MetadataExtractionResult.MalformedMetadata -> {
+                    issues.add(
+                        ModDependencyIssue.MalformedMetadata(
+                            modName = jar.name,
+                            entryName = extraction.entryName,
+                            errorReason = extraction.errorReason
+                        )
+                    )
+                    val fallbackId = jar.nameWithoutExtension.lowercase().replace(Regex("[^a-z0-9_-]"), "")
+                    installedModIds.add(fallbackId)
+                }
+                is MetadataExtractionResult.NoMetadataFound -> {
+                    val fallbackId = jar.nameWithoutExtension.lowercase().replace(Regex("[^a-z0-9_-]"), "")
+                    installedModIds.add(fallbackId)
+                }
             }
         }
-
-        val issues = mutableListOf<ModDependencyIssue>()
 
         // Second pass: validate dependencies, version constraints, and conflicts
         for (meta in parsedMetadataList) {
@@ -199,62 +229,129 @@ object ModDependencyValidator {
     }
 
     /**
-     * Unified metadata extraction: inspects JAR archive and parses Fabric, NeoForge, Forge, or legacy mcmod.info.
+     * Reads Implementation-Version or Specification-Version from META-INF/MANIFEST.MF if present.
      */
-    fun extractMetadata(jarFile: File): List<UnifiedModMetadata> {
-        if (!jarFile.exists() || !jarFile.isFile) return emptyList()
+    fun readManifestVersion(zip: ZipFile): String? {
+        return try {
+            val entry = zip.getEntry("META-INF/MANIFEST.MF") ?: return null
+            if (entry.size > MAX_METADATA_SIZE_BYTES) return null
+            zip.getInputStream(entry).use { stream ->
+                val manifest = java.util.jar.Manifest(stream)
+                val attrs = manifest.mainAttributes
+                val implVer = attrs.getValue("Implementation-Version")?.trim()?.removeSurrounding("\"")
+                if (!implVer.isNullOrBlank()) {
+                    implVer
+                } else {
+                    attrs.getValue("Specification-Version")?.trim()?.removeSurrounding("\"")
+                }
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /**
+     * Extracts metadata with rich diagnostic results, distinguishing success, missing metadata, and malformed files.
+     */
+    fun extractMetadataDetails(jarFile: File): MetadataExtractionResult {
+        if (!jarFile.exists() || !jarFile.isFile) return MetadataExtractionResult.NoMetadataFound
 
         return try {
             ZipFile(jarFile).use { zip ->
+                val manifestVersion = readManifestVersion(zip)
+
                 // 1. Try Fabric
                 if (zip.getEntry("fabric.mod.json") != null) {
                     val raw = readEntrySafely(zip, "fabric.mod.json")
-                    if (raw != null) {
-                        val parsed = parseFabricMetadata(raw)
-                        if (parsed != null) return listOf(parsed)
+                        ?: return MetadataExtractionResult.MalformedMetadata("fabric.mod.json", "Entry unreadable or exceeds maximum allowed size (5MB)")
+                    val parsed = try {
+                        parseFabricMetadataStrict(raw)
+                    } catch (e: Exception) {
+                        return MetadataExtractionResult.MalformedMetadata("fabric.mod.json", "JSON syntax error: ${e.message}")
                     }
+                    if (parsed == null) {
+                        return MetadataExtractionResult.MalformedMetadata("fabric.mod.json", "Missing required 'id' field or invalid structure")
+                    }
+                    return MetadataExtractionResult.Success(listOf(parsed))
                 }
 
                 // 2. Try NeoForge
                 if (zip.getEntry("META-INF/neoforge.mods.toml") != null) {
                     val raw = readEntrySafely(zip, "META-INF/neoforge.mods.toml")
-                    if (raw != null) {
-                        val parsed = parseForgeToml(raw, "neoforge.mods.toml", "neoforge")
-                        if (parsed.isNotEmpty()) return parsed
+                        ?: return MetadataExtractionResult.MalformedMetadata("META-INF/neoforge.mods.toml", "Entry unreadable or exceeds maximum allowed size (5MB)")
+                    val parsed = try {
+                        parseForgeTomlStrict(raw, "neoforge.mods.toml", "neoforge", manifestVersion)
+                    } catch (e: Exception) {
+                        return MetadataExtractionResult.MalformedMetadata("META-INF/neoforge.mods.toml", "TOML syntax error: ${e.message}")
                     }
+                    if (parsed.isEmpty()) {
+                        return MetadataExtractionResult.MalformedMetadata("META-INF/neoforge.mods.toml", "Missing required [[mods]] table or empty mod list")
+                    }
+                    return MetadataExtractionResult.Success(parsed)
                 }
 
-                // 3. Try Forge 1.13+
+                // 3. Try Forge 1.13+ / Transitional NeoForge
                 if (zip.getEntry("META-INF/mods.toml") != null) {
                     val raw = readEntrySafely(zip, "META-INF/mods.toml")
-                    if (raw != null) {
-                        val parsed = parseForgeToml(raw, "mods.toml", "forge")
-                        if (parsed.isNotEmpty()) return parsed
+                        ?: return MetadataExtractionResult.MalformedMetadata("META-INF/mods.toml", "Entry unreadable or exceeds maximum allowed size (5MB)")
+                    val parsed = try {
+                        parseForgeTomlStrict(raw, "mods.toml", "forge", manifestVersion)
+                    } catch (e: Exception) {
+                        return MetadataExtractionResult.MalformedMetadata("META-INF/mods.toml", "TOML syntax error: ${e.message}")
                     }
+                    if (parsed.isEmpty()) {
+                        return MetadataExtractionResult.MalformedMetadata("META-INF/mods.toml", "Missing required [[mods]] table or empty mod list")
+                    }
+                    return MetadataExtractionResult.Success(parsed)
                 }
 
                 // 4. Try Legacy Forge (mcmod.info)
                 if (zip.getEntry("mcmod.info") != null) {
                     val raw = readEntrySafely(zip, "mcmod.info")
-                    if (raw != null) {
-                        val parsed = parseLegacyForgeMetadata(raw)
-                        if (parsed.isNotEmpty()) return parsed
+                        ?: return MetadataExtractionResult.MalformedMetadata("mcmod.info", "Entry unreadable or exceeds maximum allowed size (5MB)")
+                    val parsed = try {
+                        parseLegacyForgeMetadataStrict(raw)
+                    } catch (e: Exception) {
+                        return MetadataExtractionResult.MalformedMetadata("mcmod.info", "JSON syntax error: ${e.message}")
                     }
+                    if (parsed.isEmpty()) {
+                        return MetadataExtractionResult.MalformedMetadata("mcmod.info", "Missing required 'modid' or empty mod list")
+                    }
+                    return MetadataExtractionResult.Success(parsed)
                 }
 
                 // 5. Try Quilt
                 if (zip.getEntry("quilt.mod.json") != null) {
                     val raw = readEntrySafely(zip, "quilt.mod.json")
-                    if (raw != null) {
-                        val parsed = parseQuiltMetadata(raw)
-                        if (parsed != null) return listOf(parsed)
+                        ?: return MetadataExtractionResult.MalformedMetadata("quilt.mod.json", "Entry unreadable or exceeds maximum allowed size (5MB)")
+                    val parsed = try {
+                        parseQuiltMetadataStrict(raw)
+                    } catch (e: Exception) {
+                        return MetadataExtractionResult.MalformedMetadata("quilt.mod.json", "JSON syntax error: ${e.message}")
                     }
+                    if (parsed == null) {
+                        return MetadataExtractionResult.MalformedMetadata("quilt.mod.json", "Missing required quilt_loader id or invalid structure")
+                    }
+                    return MetadataExtractionResult.Success(listOf(parsed))
                 }
 
-                emptyList()
+                MetadataExtractionResult.NoMetadataFound
             }
+        } catch (e: java.util.zip.ZipException) {
+            MetadataExtractionResult.MalformedMetadata("archive", "Corrupted or invalid ZIP archive: ${e.message}")
         } catch (e: Exception) {
-            emptyList()
+            MetadataExtractionResult.MalformedMetadata("archive", "Failed to read JAR: ${e.message}")
+        }
+    }
+
+    /**
+     * Unified metadata extraction: inspects JAR archive and parses Fabric, NeoForge, Forge, or legacy mcmod.info.
+     * Backwards-compatible helper returning list of UnifiedModMetadata.
+     */
+    fun extractMetadata(jarFile: File): List<UnifiedModMetadata> {
+        return when (val result = extractMetadataDetails(jarFile)) {
+            is MetadataExtractionResult.Success -> result.metadataList
+            else -> emptyList()
         }
     }
 
@@ -378,104 +475,315 @@ object ModDependencyValidator {
         }
     }
 
+    fun parseFabricMetadataStrict(jsonString: String): UnifiedModMetadata? {
+        val json = JsonParser.parseString(jsonString).asJsonObject
+        val id = json.get("id")?.asString ?: return null
+        val name = json.get("name")?.asString ?: id
+        val version = json.get("version")?.asString ?: "1.0.0"
+        val description = json.get("description")?.asString ?: ""
+
+        var mcConstraint = ""
+        val requiredDeps = mutableListOf<ModDependency>()
+        val optionalDeps = mutableListOf<ModDependency>()
+        val conflicts = mutableListOf<String>()
+        val providesList = mutableListOf<String>()
+
+        // depends
+        if (json.has("depends") && json.get("depends").isJsonObject) {
+            val dependsObj = json.getAsJsonObject("depends")
+            for (key in dependsObj.keySet()) {
+                val range = if (dependsObj.get(key).isJsonPrimitive) dependsObj.get(key).asString else ""
+                if (key.equals("minecraft", ignoreCase = true)) {
+                    mcConstraint = range
+                } else {
+                    requiredDeps.add(ModDependency(modId = key, versionRange = range, mandatory = true))
+                }
+            }
+        }
+
+        // recommends & suggests -> optional dependencies
+        if (json.has("recommends") && json.get("recommends").isJsonObject) {
+            val recObj = json.getAsJsonObject("recommends")
+            for (key in recObj.keySet()) {
+                val range = if (recObj.get(key).isJsonPrimitive) recObj.get(key).asString else ""
+                optionalDeps.add(ModDependency(modId = key, versionRange = range, mandatory = false))
+            }
+        }
+        if (json.has("suggests") && json.get("suggests").isJsonObject) {
+            val sugObj = json.getAsJsonObject("suggests")
+            for (key in sugObj.keySet()) {
+                val range = if (sugObj.get(key).isJsonPrimitive) sugObj.get(key).asString else ""
+                optionalDeps.add(ModDependency(modId = key, versionRange = range, mandatory = false))
+            }
+        }
+
+        // breaks / conflicts
+        if (json.has("breaks")) {
+            val elem = json.get("breaks")
+            if (elem.isJsonObject) {
+                conflicts.addAll(elem.asJsonObject.keySet())
+            } else if (elem.isJsonArray) {
+                elem.asJsonArray.forEach { if (it.isJsonPrimitive) conflicts.add(it.asString) }
+            }
+        }
+        if (json.has("conflicts")) {
+            val elem = json.get("conflicts")
+            if (elem.isJsonObject) {
+                conflicts.addAll(elem.asJsonObject.keySet())
+            } else if (elem.isJsonArray) {
+                elem.asJsonArray.forEach { if (it.isJsonPrimitive) conflicts.add(it.asString) }
+            }
+        }
+
+        // provides
+        if (json.has("provides")) {
+            val elem = json.get("provides")
+            if (elem.isJsonObject) {
+                providesList.addAll(elem.asJsonObject.keySet())
+            } else if (elem.isJsonArray) {
+                elem.asJsonArray.forEach { if (it.isJsonPrimitive) providesList.add(it.asString) }
+            }
+        }
+
+        return UnifiedModMetadata(
+            modId = id,
+            name = name,
+            version = version,
+            loaderType = "fabric",
+            description = description,
+            minecraftVersionConstraint = mcConstraint,
+            requiredDependencies = requiredDeps,
+            optionalDependencies = optionalDeps,
+            conflictingDependencies = conflicts.distinct(),
+            provides = providesList.distinct(),
+            sourceFormat = "fabric.mod.json"
+        )
+    }
+
+    /**
+     * Parses Forge and NeoForge mods.toml using Toml4j with strict exception handling.
+     * Dynamic loader detection correctly distinguishes transitional NeoForge mods from Forge mods.
+     * Resolves ${file.jarVersion} placeholders when manifestVersion is supplied.
+     */
+    fun parseForgeTomlStrict(
+        tomlContent: String,
+        sourceFormat: String = "mods.toml",
+        loaderType: String = "forge",
+        manifestVersion: String? = null
+    ): List<UnifiedModMetadata> {
+        val toml = Toml().read(tomlContent)
+        val modsTables = toml.getTables("mods") ?: emptyList()
+        if (modsTables.isEmpty()) return emptyList()
+
+        val dependenciesTable = toml.getTable("dependencies")
+
+        // Fast file-level dependency detection to identify transitional NeoForge
+        val fileHasNeoForgeDep = Regex("""modId\s*=\s*["']neoforge["']""", RegexOption.IGNORE_CASE).containsMatchIn(tomlContent)
+        val fileHasForgeDep = Regex("""modId\s*=\s*["']forge["']""", RegexOption.IGNORE_CASE).containsMatchIn(tomlContent)
+
+        val result = mutableListOf<UnifiedModMetadata>()
+
+        for (modTable in modsTables) {
+            val modId = modTable.getString("modId") ?: continue
+            val displayName = modTable.getString("displayName") ?: modTable.getString("name") ?: modId
+            val rawVersion = modTable.getString("version") ?: "1.0.0"
+
+            // Resolve ${file.jarVersion} or ${version} if manifestVersion is available
+            val version = if (rawVersion.contains("\${") && !manifestVersion.isNullOrBlank()) {
+                rawVersion.replace("\${file.jarVersion}", manifestVersion)
+                    .replace("\${version}", manifestVersion)
+            } else {
+                rawVersion
+            }
+
+            val description = modTable.getString("description") ?: ""
+
+            var mcConstraint = ""
+            val requiredDeps = mutableListOf<ModDependency>()
+            val optionalDeps = mutableListOf<ModDependency>()
+            val conflicts = mutableListOf<String>()
+
+            // Look up dependencies for this specific modId: [[dependencies.<modId>]]
+            val depTables = dependenciesTable?.getTables(modId)
+                ?: toml.getTables("dependencies.$modId")
+                ?: emptyList()
+
+            // Per-mod loader detection
+            val modHasNeoForge = depTables.any { it.getString("modId")?.equals("neoforge", ignoreCase = true) == true }
+            val modHasForge = depTables.any { it.getString("modId")?.equals("forge", ignoreCase = true) == true }
+
+            val effectiveLoaderType = when {
+                sourceFormat == "neoforge.mods.toml" -> "neoforge"
+                modHasNeoForge || (fileHasNeoForgeDep && !modHasForge) -> "neoforge"
+                modHasForge -> "forge"
+                else -> loaderType
+            }
+
+            for (depTable in depTables) {
+                val depModId = depTable.getString("modId") ?: continue
+                val typeStr = depTable.getString("type")
+                val incompatible = depTable.getBoolean("incompatible")
+                    ?: (typeStr?.equals("incompatible", ignoreCase = true) == true)
+
+                val mandatory = when {
+                    incompatible -> false
+                    depTable.getBoolean("mandatory") != null -> depTable.getBoolean("mandatory")!!
+                    typeStr != null -> !typeStr.equals("optional", ignoreCase = true) && !typeStr.equals("discouraged", ignoreCase = true)
+                    else -> true
+                }
+
+                val versionRange = depTable.getString("versionRange") ?: ""
+                val ordering = depTable.getString("ordering") ?: "NONE"
+                val side = depTable.getString("side") ?: "BOTH"
+
+                if (incompatible) {
+                    conflicts.add(depModId)
+                } else if (depModId.equals("minecraft", ignoreCase = true)) {
+                    mcConstraint = versionRange
+                } else if (mandatory) {
+                    requiredDeps.add(
+                        ModDependency(
+                            modId = depModId,
+                            versionRange = versionRange,
+                            mandatory = true,
+                            ordering = ordering,
+                            side = side
+                        )
+                    )
+                } else {
+                    optionalDeps.add(
+                        ModDependency(
+                            modId = depModId,
+                            versionRange = versionRange,
+                            mandatory = false,
+                            ordering = ordering,
+                            side = side
+                        )
+                    )
+                }
+            }
+
+            // Explicit incompatibilities or conflicts table if present
+            val incompTables = toml.getTable("incompatibilities")?.getTables(modId)
+                ?: toml.getTables("incompatibilities.$modId")
+                ?: emptyList()
+            for (incomp in incompTables) {
+                val conflictId = incomp.getString("modId")
+                if (!conflictId.isNullOrBlank()) {
+                    conflicts.add(conflictId)
+                }
+            }
+
+            result.add(
+                UnifiedModMetadata(
+                    modId = modId,
+                    name = displayName,
+                    version = version,
+                    loaderType = effectiveLoaderType,
+                    description = description,
+                    minecraftVersionConstraint = mcConstraint,
+                    requiredDependencies = requiredDeps,
+                    optionalDependencies = optionalDeps,
+                    conflictingDependencies = conflicts.distinct(),
+                    provides = emptyList(),
+                    sourceFormat = sourceFormat
+                )
+            )
+        }
+
+        return result
+    }
+
     /**
      * Parses Forge and NeoForge mods.toml using Toml4j.
      * Accurately associates [[dependencies.<modid>]] with the owning mod and preserves mandatory vs optional.
      * Ordering = NONE is never treated as a conflict.
      */
-    fun parseForgeToml(tomlContent: String, sourceFormat: String = "mods.toml", loaderType: String = "forge"): List<UnifiedModMetadata> {
+    fun parseForgeToml(
+        tomlContent: String,
+        sourceFormat: String = "mods.toml",
+        loaderType: String = "forge",
+        manifestVersion: String? = null
+    ): List<UnifiedModMetadata> {
         return try {
-            val toml = Toml().read(tomlContent)
-            val modsTables = toml.getTables("mods") ?: emptyList()
-            if (modsTables.isEmpty()) return emptyList()
-
-            val dependenciesTable = toml.getTable("dependencies")
-
-            val result = mutableListOf<UnifiedModMetadata>()
-
-            for (modTable in modsTables) {
-                val modId = modTable.getString("modId") ?: continue
-                val displayName = modTable.getString("displayName") ?: modTable.getString("name") ?: modId
-                val version = modTable.getString("version") ?: "1.0.0"
-                val description = modTable.getString("description") ?: ""
-
-                var mcConstraint = ""
-                val requiredDeps = mutableListOf<ModDependency>()
-                val optionalDeps = mutableListOf<ModDependency>()
-                val conflicts = mutableListOf<String>()
-
-                // Look up dependencies for this specific modId: [[dependencies.<modId>]]
-                val depTables = dependenciesTable?.getTables(modId)
-                    ?: toml.getTables("dependencies.$modId")
-                    ?: emptyList()
-
-                for (depTable in depTables) {
-                    val depModId = depTable.getString("modId") ?: continue
-                    val mandatory = depTable.getBoolean("mandatory") ?: true
-                    val versionRange = depTable.getString("versionRange") ?: ""
-                    val ordering = depTable.getString("ordering") ?: "NONE"
-                    val side = depTable.getString("side") ?: "BOTH"
-                    val incompatible = depTable.getBoolean("incompatible") ?: false
-
-                    if (incompatible) {
-                        conflicts.add(depModId)
-                    } else if (depModId.equals("minecraft", ignoreCase = true)) {
-                        mcConstraint = versionRange
-                    } else if (mandatory) {
-                        requiredDeps.add(
-                            ModDependency(
-                                modId = depModId,
-                                versionRange = versionRange,
-                                mandatory = true,
-                                ordering = ordering,
-                                side = side
-                            )
-                        )
-                    } else {
-                        optionalDeps.add(
-                            ModDependency(
-                                modId = depModId,
-                                versionRange = versionRange,
-                                mandatory = false,
-                                ordering = ordering,
-                                side = side
-                            )
-                        )
-                    }
-                }
-
-                // Explicit incompatibilities or conflicts table if present
-                val incompTables = toml.getTable("incompatibilities")?.getTables(modId)
-                    ?: toml.getTables("incompatibilities.$modId")
-                    ?: emptyList()
-                for (incomp in incompTables) {
-                    val conflictId = incomp.getString("modId")
-                    if (!conflictId.isNullOrBlank()) {
-                        conflicts.add(conflictId)
-                    }
-                }
-
-                result.add(
-                    UnifiedModMetadata(
-                        modId = modId,
-                        name = displayName,
-                        version = version,
-                        loaderType = loaderType,
-                        description = description,
-                        minecraftVersionConstraint = mcConstraint,
-                        requiredDependencies = requiredDeps,
-                        optionalDependencies = optionalDeps,
-                        conflictingDependencies = conflicts.distinct(),
-                        provides = emptyList(),
-                        sourceFormat = sourceFormat
-                    )
-                )
-            }
-
-            result
+            parseForgeTomlStrict(tomlContent, sourceFormat, loaderType, manifestVersion)
         } catch (e: Exception) {
             emptyList()
         }
+    }
+
+    fun parseLegacyForgeMetadataStrict(jsonString: String): List<UnifiedModMetadata> {
+        val element = JsonParser.parseString(jsonString)
+        val modObjects = mutableListOf<JsonObject>()
+
+        when {
+            element.isJsonArray -> {
+                element.asJsonArray.forEach { item ->
+                    if (item.isJsonObject) modObjects.add(item.asJsonObject)
+                }
+            }
+            element.isJsonObject -> {
+                val obj = element.asJsonObject
+                if (obj.has("modList") && obj.get("modList").isJsonArray) {
+                    obj.getAsJsonArray("modList").forEach { item ->
+                        if (item.isJsonObject) modObjects.add(item.asJsonObject)
+                    }
+                } else {
+                    modObjects.add(obj)
+                }
+            }
+        }
+
+        val result = mutableListOf<UnifiedModMetadata>()
+        for (obj in modObjects) {
+            val modId = obj.get("modid")?.asString ?: continue
+            val name = obj.get("name")?.asString ?: modId
+            val version = obj.get("version")?.asString ?: "1.0.0"
+            val description = obj.get("description")?.asString ?: ""
+            val mcVersion = obj.get("mcversion")?.asString ?: ""
+
+            val requiredDeps = mutableListOf<ModDependency>()
+            val optionalDeps = mutableListOf<ModDependency>()
+
+            obj.getAsJsonArray("requiredMods")?.forEach { elem ->
+                if (elem.isJsonPrimitive) {
+                    val raw = elem.asString
+                    val id = raw.substringBefore('@').trim()
+                    val range = if (raw.contains('@')) raw.substringAfter('@').trim() else ""
+                    if (id.isNotBlank()) {
+                        requiredDeps.add(ModDependency(modId = id, versionRange = range, mandatory = true))
+                    }
+                }
+            }
+
+            obj.getAsJsonArray("dependencies")?.forEach { elem ->
+                if (elem.isJsonPrimitive) {
+                    val raw = elem.asString
+                    val id = raw.substringBefore('@').trim()
+                    val range = if (raw.contains('@')) raw.substringAfter('@').trim() else ""
+                    if (id.isNotBlank()) {
+                        optionalDeps.add(ModDependency(modId = id, versionRange = range, mandatory = false))
+                    }
+                }
+            }
+
+            result.add(
+                UnifiedModMetadata(
+                    modId = modId,
+                    name = name,
+                    version = version,
+                    loaderType = "legacy_forge",
+                    description = description,
+                    minecraftVersionConstraint = mcVersion,
+                    requiredDependencies = requiredDeps,
+                    optionalDependencies = optionalDeps,
+                    conflictingDependencies = emptyList(),
+                    provides = emptyList(),
+                    sourceFormat = "mcmod.info"
+                )
+            )
+        }
+        return result
     }
 
     /**
@@ -483,80 +791,64 @@ object ModDependencyValidator {
      */
     fun parseLegacyForgeMetadata(jsonString: String): List<UnifiedModMetadata> {
         return try {
-            val element = JsonParser.parseString(jsonString)
-            val modObjects = mutableListOf<JsonObject>()
-
-            when {
-                element.isJsonArray -> {
-                    element.asJsonArray.forEach { item ->
-                        if (item.isJsonObject) modObjects.add(item.asJsonObject)
-                    }
-                }
-                element.isJsonObject -> {
-                    val obj = element.asJsonObject
-                    if (obj.has("modList") && obj.get("modList").isJsonArray) {
-                        obj.getAsJsonArray("modList").forEach { item ->
-                            if (item.isJsonObject) modObjects.add(item.asJsonObject)
-                        }
-                    } else {
-                        modObjects.add(obj)
-                    }
-                }
-            }
-
-            val result = mutableListOf<UnifiedModMetadata>()
-            for (obj in modObjects) {
-                val modId = obj.get("modid")?.asString ?: continue
-                val name = obj.get("name")?.asString ?: modId
-                val version = obj.get("version")?.asString ?: "1.0.0"
-                val description = obj.get("description")?.asString ?: ""
-                val mcVersion = obj.get("mcversion")?.asString ?: ""
-
-                val requiredDeps = mutableListOf<ModDependency>()
-                val optionalDeps = mutableListOf<ModDependency>()
-
-                obj.getAsJsonArray("requiredMods")?.forEach { elem ->
-                    if (elem.isJsonPrimitive) {
-                        val raw = elem.asString
-                        val id = raw.substringBefore('@').trim()
-                        val range = if (raw.contains('@')) raw.substringAfter('@').trim() else ""
-                        if (id.isNotBlank()) {
-                            requiredDeps.add(ModDependency(modId = id, versionRange = range, mandatory = true))
-                        }
-                    }
-                }
-
-                obj.getAsJsonArray("dependencies")?.forEach { elem ->
-                    if (elem.isJsonPrimitive) {
-                        val raw = elem.asString
-                        val id = raw.substringBefore('@').trim()
-                        val range = if (raw.contains('@')) raw.substringAfter('@').trim() else ""
-                        if (id.isNotBlank()) {
-                            optionalDeps.add(ModDependency(modId = id, versionRange = range, mandatory = false))
-                        }
-                    }
-                }
-
-                result.add(
-                    UnifiedModMetadata(
-                        modId = modId,
-                        name = name,
-                        version = version,
-                        loaderType = "legacy_forge",
-                        description = description,
-                        minecraftVersionConstraint = mcVersion,
-                        requiredDependencies = requiredDeps,
-                        optionalDependencies = optionalDeps,
-                        conflictingDependencies = emptyList(),
-                        provides = emptyList(),
-                        sourceFormat = "mcmod.info"
-                    )
-                )
-            }
-            result
+            parseLegacyForgeMetadataStrict(jsonString)
         } catch (e: Exception) {
             emptyList()
         }
+    }
+
+    fun parseQuiltMetadataStrict(jsonString: String): UnifiedModMetadata? {
+        val json = JsonParser.parseString(jsonString).asJsonObject
+        val quiltLoader = json.getAsJsonObject("quilt_loader") ?: return null
+        val id = quiltLoader.get("id")?.asString ?: return null
+        val metadata = quiltLoader.getAsJsonObject("metadata")
+        val name = metadata?.get("name")?.asString ?: id
+        val version = quiltLoader.get("version")?.asString ?: "1.0.0"
+        val description = metadata?.get("description")?.asString ?: ""
+
+        var mcConstraint = ""
+        val requiredDeps = mutableListOf<ModDependency>()
+        val optionalDeps = mutableListOf<ModDependency>()
+
+        quiltLoader.getAsJsonArray("depends")?.forEach { depElem ->
+            when {
+                depElem.isJsonPrimitive -> {
+                    val depId = depElem.asString
+                    if (depId.equals("minecraft", ignoreCase = true)) {
+                        mcConstraint = "*"
+                    } else {
+                        requiredDeps.add(ModDependency(modId = depId, mandatory = true))
+                    }
+                }
+                depElem.isJsonObject -> {
+                    val depObj = depElem.asJsonObject
+                    val depId = depObj.get("id")?.asString ?: ""
+                    val range = depObj.get("versions")?.asString ?: ""
+                    val optional = depObj.get("optional")?.asBoolean ?: false
+                    if (depId.equals("minecraft", ignoreCase = true)) {
+                        mcConstraint = range
+                    } else if (optional) {
+                        optionalDeps.add(ModDependency(modId = depId, versionRange = range, mandatory = false))
+                    } else {
+                        requiredDeps.add(ModDependency(modId = depId, versionRange = range, mandatory = true))
+                    }
+                }
+            }
+        }
+
+        return UnifiedModMetadata(
+            modId = id,
+            name = name,
+            version = version,
+            loaderType = "quilt",
+            description = description,
+            minecraftVersionConstraint = mcConstraint,
+            requiredDependencies = requiredDeps,
+            optionalDependencies = optionalDeps,
+            conflictingDependencies = emptyList(),
+            provides = emptyList(),
+            sourceFormat = "quilt.mod.json"
+        )
     }
 
     /**
@@ -564,57 +856,7 @@ object ModDependencyValidator {
      */
     fun parseQuiltMetadata(jsonString: String): UnifiedModMetadata? {
         return try {
-            val json = JsonParser.parseString(jsonString).asJsonObject
-            val quiltLoader = json.getAsJsonObject("quilt_loader") ?: return null
-            val id = quiltLoader.get("id")?.asString ?: return null
-            val metadata = quiltLoader.getAsJsonObject("metadata")
-            val name = metadata?.get("name")?.asString ?: id
-            val version = quiltLoader.get("version")?.asString ?: "1.0.0"
-            val description = metadata?.get("description")?.asString ?: ""
-
-            var mcConstraint = ""
-            val requiredDeps = mutableListOf<ModDependency>()
-            val optionalDeps = mutableListOf<ModDependency>()
-
-            quiltLoader.getAsJsonArray("depends")?.forEach { depElem ->
-                when {
-                    depElem.isJsonPrimitive -> {
-                        val depId = depElem.asString
-                        if (depId.equals("minecraft", ignoreCase = true)) {
-                            mcConstraint = "*"
-                        } else {
-                            requiredDeps.add(ModDependency(modId = depId, mandatory = true))
-                        }
-                    }
-                    depElem.isJsonObject -> {
-                        val depObj = depElem.asJsonObject
-                        val depId = depObj.get("id")?.asString ?: ""
-                        val range = depObj.get("versions")?.asString ?: ""
-                        val optional = depObj.get("optional")?.asBoolean ?: false
-                        if (depId.equals("minecraft", ignoreCase = true)) {
-                            mcConstraint = range
-                        } else if (optional) {
-                            optionalDeps.add(ModDependency(modId = depId, versionRange = range, mandatory = false))
-                        } else {
-                            requiredDeps.add(ModDependency(modId = depId, versionRange = range, mandatory = true))
-                        }
-                    }
-                }
-            }
-
-            UnifiedModMetadata(
-                modId = id,
-                name = name,
-                version = version,
-                loaderType = "quilt",
-                description = description,
-                minecraftVersionConstraint = mcConstraint,
-                requiredDependencies = requiredDeps,
-                optionalDependencies = optionalDeps,
-                conflictingDependencies = emptyList(),
-                provides = emptyList(),
-                sourceFormat = "quilt.mod.json"
-            )
+            parseQuiltMetadataStrict(jsonString)
         } catch (e: Exception) {
             null
         }
@@ -695,6 +937,11 @@ object ModDependencyValidator {
         val cleanConstraint = constraint.trim().removePrefix("=").removePrefix("v")
         val cleanCurrent = current.trim().removePrefix("v")
 
+        if (cleanConstraint.contains(" ")) {
+            val parts = cleanConstraint.split("\\s+".toRegex())
+            return parts.all { isMinecraftVersionCompatible(cleanCurrent, it) }
+        }
+
         if (cleanConstraint.startsWith(">=")) {
             val minVer = cleanConstraint.removePrefix(">=").trim()
             return compareVersions(cleanCurrent, minVer) >= 0
@@ -716,10 +963,6 @@ object ModDependencyValidator {
             val currentPrefix = cleanCurrent.substringBeforeLast('.')
             val basePrefix = baseVer.substringBeforeLast('.')
             return currentPrefix == basePrefix && compareVersions(cleanCurrent, baseVer) >= 0
-        }
-        if (cleanConstraint.contains(" ")) {
-            val parts = cleanConstraint.split("\\s+".toRegex())
-            return parts.all { isMinecraftVersionCompatible(cleanCurrent, it) }
         }
 
         return cleanCurrent.startsWith(cleanConstraint) || cleanConstraint.startsWith(cleanCurrent)
