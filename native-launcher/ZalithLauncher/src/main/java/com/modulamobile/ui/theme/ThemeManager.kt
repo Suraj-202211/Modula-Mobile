@@ -12,17 +12,19 @@ data class ModulaColors(
 )
 
 val LocalModulaColors = staticCompositionLocalOf<ModulaColors> {
-    ThemeManager.getColors("FLUX")
+    ThemeManager.getColors("DEFAULT")
 }
 
 object ThemeManager {
-    fun getColors(themeName: String): ModulaColors {
-        return when (themeName) {
-            "ONYX" -> ModulaColors(OnyxAccent, Color(0xFF64748B), Color(0xFF94A3B8), OnyxCanvas, ColorBg1)
-            "VOLCANIC" -> ModulaColors(VolcanicAccent, Color(0xFFF87171), Color(0xFFFCA5A5), VolcanicCanvas, ColorBg1)
-            "NEON" -> ModulaColors(NeonAccent, Color(0xFFE879F9), Color(0xFFF0ABFC), NeonCanvas, ColorBg1)
-            "ARCTIC" -> ModulaColors(ArcticAccent, Color(0xFF7DD3FC), Color(0xFFBAE6FD), ArcticCanvas, ColorBg1)
-            else -> ModulaColors(FluxGold, FluxAmber, FluxCopper, ColorBg0, ColorBg1)
-        }
+    fun getColors(themeName: String = "DEFAULT"): ModulaColors {
+        // Global Golden Accent Theme Architecture:
+        // ModulaGold (#FFD700) is the global unified primary accent across every screen and tab
+        return ModulaColors(
+            primary   = ModulaGold,
+            secondary = ModulaGold,
+            tertiary  = ModulaGoldHover,
+            bgBase    = ModulaBackground,
+            bgSurface = ModulaSurface
+        )
     }
 }

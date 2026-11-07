@@ -51,12 +51,11 @@ fun LoginScreen(
             Box(
                 modifier = Modifier
                     .size(96.dp)
-                    .background(themeAccentColor.copy(alpha=0.1f), CircleShape)
-                    .border(1.dp, themeAccentColor.copy(alpha=0.2f), CircleShape),
+                    .background(ModulaGold.copy(alpha = 0.12f), CircleShape)
+                    .border(1.5.dp, ModulaGold, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                Box(modifier = Modifier.fillMaxSize().border(1.dp, themeAccentColor.copy(alpha=0.3f), CircleShape))
-                Text("M", color = themeAccentColor, fontSize = 48.sp, fontWeight = FontWeight.Black)
+                Text("M", color = ModulaGold, fontSize = 48.sp, fontWeight = FontWeight.Black)
             }
             
             Spacer(modifier = Modifier.height(24.dp))
@@ -80,15 +79,16 @@ fun LoginScreen(
                         Box(
                             modifier = Modifier
                                 .size(48.dp)
-                                .background(Color.White.copy(alpha=0.2f), RoundedCornerShape(12.dp)),
+                                .background(ModulaSurfaceVariant, RoundedCornerShape(12.dp))
+                                .border(1.dp, ModulaGold.copy(alpha = 0.35f), RoundedCornerShape(12.dp)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Rounded.Security, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
+                            Icon(Icons.Rounded.Security, contentDescription = null, tint = ModulaGold, modifier = Modifier.size(24.dp))
                         }
                         Spacer(modifier = Modifier.width(16.dp))
                         Column {
-                            Text("MICROSOFT ACCOUNT", color = Color.White, style = ModulaTypography.titleLarge.copy(fontSize=18.sp))
-                            Text("PREMIUM • ONLINE PLAY", color = Color.White.copy(alpha=0.7f), style = ModulaTypography.labelSmall.copy(fontSize = 10.sp, letterSpacing=2.sp))
+                            Text("MICROSOFT ACCOUNT", color = Color.White, style = ModulaTypography.titleLarge.copy(fontSize=18.sp, fontWeight = FontWeight.Bold))
+                            Text("PREMIUM • ONLINE PLAY", color = TextSecondary, style = ModulaTypography.labelSmall.copy(fontSize = 10.sp, letterSpacing=2.sp))
                         }
                     }
                     
@@ -96,7 +96,7 @@ fun LoginScreen(
                     
                     GlassButton(
                         text = if (isMicrosoftLogging) "AUTHENTICATING..." else "SIGN IN WITH MICROSOFT",
-                        variant = GlassVariant.DARK,
+                        variant = GlassVariant.SOLID_GOLD,
                         onClick = {
                             Toast.makeText(context, "Microsoft login is temporarily disabled.", Toast.LENGTH_SHORT).show()
                         },
@@ -126,14 +126,15 @@ fun LoginScreen(
                         Box(
                             modifier = Modifier
                                 .size(48.dp)
-                                .background(ColorBg4, RoundedCornerShape(12.dp)),
+                                .background(ModulaSurfaceVariant, RoundedCornerShape(12.dp))
+                                .border(1.dp, ModulaGold.copy(alpha = 0.35f), RoundedCornerShape(12.dp)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Rounded.Person, contentDescription = null, tint = themeAccentColor, modifier = Modifier.size(24.dp))
+                            Icon(Icons.Rounded.Person, contentDescription = null, tint = ModulaGold, modifier = Modifier.size(24.dp))
                         }
                         Spacer(modifier = Modifier.width(16.dp))
                         Column {
-                            Text("OFFLINE ACCOUNT", color = Color.White, style = ModulaTypography.titleLarge.copy(fontSize=18.sp))
+                            Text("OFFLINE ACCOUNT", color = Color.White, style = ModulaTypography.titleLarge.copy(fontSize=18.sp, fontWeight = FontWeight.Bold))
                             Text("SINGLEPLAYER • CUSTOM SERVERS", color = TextMuted, style = ModulaTypography.labelSmall.copy(fontSize = 10.sp, letterSpacing=2.sp))
                         }
                     }
@@ -152,8 +153,9 @@ fun LoginScreen(
                     
                     Spacer(modifier = Modifier.height(20.dp))
                     
-                    GlassGhostButton(
+                    GlassButton(
                         text = "PLAY OFFLINE",
+                        variant = GlassVariant.OUTLINE_GOLD,
                         onClick = {
                             if (username.isNotEmpty()) {
                                 localLogin(username, null)
@@ -170,12 +172,12 @@ fun LoginScreen(
             
             // Footer
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Warning, contentDescription = null, tint = Color(0xFFF44336), modifier = Modifier.size(12.dp))
+                Icon(Icons.Rounded.Warning, contentDescription = null, tint = ModulaError, modifier = Modifier.size(12.dp))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("OFFLINE MODE CANNOT ACCESS OFFICIAL SERVERS", color = Color(0xFFF44336), style = ModulaTypography.labelSmall.copy(fontSize = 10.sp, letterSpacing=2.sp), fontWeight = FontWeight.Bold)
+                Text("OFFLINE MODE CANNOT ACCESS OFFICIAL SERVERS", color = ModulaError, style = ModulaTypography.labelSmall.copy(fontSize = 10.sp, letterSpacing=2.sp), fontWeight = FontWeight.Bold)
             }
             Spacer(modifier = Modifier.height(16.dp))
-            Text("ABOUT MODULAMC", color = themeAccentColor, style = ModulaTypography.labelSmall.copy(letterSpacing=2.sp), fontWeight = FontWeight.Bold)
+            Text("ABOUT MODULAMC", color = ModulaGold, style = ModulaTypography.labelSmall.copy(letterSpacing=2.sp), fontWeight = FontWeight.Bold)
         }
     }
 }

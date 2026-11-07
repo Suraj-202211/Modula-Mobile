@@ -1,5 +1,6 @@
 package com.modulamobile.ui.glass
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -11,8 +12,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,20 +26,21 @@ import com.modulamobile.ui.state.FluxTheme
 
 import androidx.compose.ui.composed
 
-enum class GlassVariant { GOLD, DARK, DEEP, HERO }
+enum class GlassVariant { GOLD, DARK, DEEP, HERO, SOLID_GOLD, OUTLINE_GOLD }
 
 fun Modifier.glass(
     variant: GlassVariant = GlassVariant.DARK,
     radius: Dp = 4.dp
 ): Modifier = composed {
-    val themeAccent = com.modulamobile.ui.theme.LocalModulaColors.current.primary
     val transparency = com.modulamobile.ui.state.LocalUiSettings.current.uiTransparency
 
     val (bgColor, borderColor) = when (variant) {
-        GlassVariant.GOLD  -> themeAccent.copy(alpha = 0.10f * (1f - transparency).coerceAtLeast(0.1f)) to themeAccent.copy(alpha = 0.40f)
-        GlassVariant.DARK  -> ColorBg1.copy(alpha = 0.60f * (1f - transparency).coerceAtLeast(0.1f)) to Color.White.copy(alpha = 0.15f)
-        GlassVariant.DEEP  -> ColorBg0.copy(alpha = 0.80f * (1f - transparency).coerceAtLeast(0.1f)) to Color.Transparent
-        GlassVariant.HERO  -> themeAccent.copy(alpha = 0.16f * (1f - transparency).coerceAtLeast(0.1f)) to themeAccent.copy(alpha = 0.65f)
+        GlassVariant.GOLD         -> ModulaSurface to ModulaGold.copy(alpha = 0.70f)
+        GlassVariant.SOLID_GOLD   -> ModulaGold to ModulaGoldHover
+        GlassVariant.OUTLINE_GOLD -> Color.Transparent to ModulaGold
+        GlassVariant.DARK         -> ModulaSurface.copy(alpha = 0.85f * (1f - transparency).coerceAtLeast(0.1f)) to Color.White.copy(alpha = 0.12f)
+        GlassVariant.DEEP         -> ModulaBackground.copy(alpha = 0.90f * (1f - transparency).coerceAtLeast(0.1f)) to Color.Transparent
+        GlassVariant.HERO         -> ModulaSurfaceVariant to ModulaGold
     }
 
     this
@@ -88,7 +92,8 @@ fun GlassChip(
     selected: Boolean = false,
     onClick: (() -> Unit)? = null
 ) {
-    val boxModifier = modifier.glass(if (selected) GlassVariant.GOLD else variant, 4.dp)
+    val boxModifier = modifier
+        .glass(if (selected) GlassVariant.GOLD else variant, 4.dp)
         .let { if (onClick != null) it.clickable(onClick = onClick) else it }
         .padding(horizontal = 12.dp, vertical = 6.dp)
     Box(
@@ -96,8 +101,10 @@ fun GlassChip(
     ) {
         Text(
             text = text,
-            style = ModulaTypography.labelSmall,
-            color = if (selected) ColorBg0 else TextPrimary
+            style = ModulaTypography.labelSmall.copy(
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+            ),
+            color = if (selected) ModulaGold else ModulaTextPrimary
         )
     }
 }
@@ -108,14 +115,40 @@ fun GlassButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     variant: GlassVariant = GlassVariant.GOLD,
+    enabled: Boolean = true,
     icon: androidx.compose.ui.graphics.vector.ImageVector? = null
 ) {
+    val isSolid = variant == GlassVariant.GOLD || variant == GlassVariant.SOLID_GOLD
+    val isOutline = variant == GlassVariant.OUTLINE_GOLD
+
+    val containerColor = when {
+        isSolid -> ModulaGold
+        else -> Color.Transparent
+    }
+    val contentColor = when {
+        isSolid -> ModulaTextOnGold
+        isOutline -> ModulaGold
+        else -> ModulaTextPrimary
+    }
+    val borderColor = when {
+        isSolid -> ModulaGoldHover
+        isOutline -> ModulaGold
+        else -> Color.White.copy(alpha = 0.15f)
+    }
+
     Button(
         onClick = onClick,
-        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+        enabled = enabled,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = containerColor,
+            contentColor = contentColor,
+            disabledContainerColor = if (isSolid) ModulaGold.copy(alpha = 0.45f) else Color.Transparent,
+            disabledContentColor = if (isSolid) ModulaTextOnGold.copy(alpha = 0.60f) else ModulaTextMuted
+        ),
+        border = BorderStroke(if (isOutline) 1.5.dp else 1.dp, if (enabled) borderColor else borderColor.copy(alpha = 0.35f)),
         contentPadding = PaddingValues(0.dp),
         shape = RoundedCornerShape(4.dp),
-        modifier = modifier.glass(variant, 4.dp)
+        modifier = modifier
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -126,15 +159,18 @@ fun GlassButton(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = if (variant == GlassVariant.GOLD) ColorBg0 else TextPrimary,
+                    tint = if (enabled) contentColor else contentColor.copy(alpha = 0.60f),
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
             }
             Text(
                 text = text,
-                style = ModulaTypography.labelLarge,
-                color = if (variant == GlassVariant.GOLD) ColorBg0 else TextPrimary
+                style = ModulaTypography.labelLarge.copy(
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 1.sp
+                ),
+                color = if (enabled) contentColor else contentColor.copy(alpha = 0.60f)
             )
         }
     }
@@ -144,10 +180,20 @@ fun GlassButton(
 fun GlassGhostButton(
     text: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
 ) {
-    TextButton(onClick = onClick, modifier = modifier, shape = RoundedCornerShape(4.dp)) {
-        Text(text, style = ModulaTypography.labelLarge, color = TextPrimary)
+    TextButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.border(1.5.dp, if (enabled) ModulaGold else ModulaGold.copy(alpha = 0.35f), RoundedCornerShape(4.dp)),
+        shape = RoundedCornerShape(4.dp)
+    ) {
+        Text(
+            text = text,
+            style = ModulaTypography.labelLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = 1.sp),
+            color = if (enabled) ModulaGold else ModulaGold.copy(alpha = 0.5f)
+        )
     }
 }
 
@@ -166,20 +212,23 @@ fun GlassTextField(modifier: Modifier = Modifier, value: String, onValueChange: 
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        placeholder = { Text(placeholder, color = TextMuted) },
+        placeholder = { Text(placeholder, color = ModulaTextMuted) },
         modifier = modifier.glass(GlassVariant.DARK, 4.dp),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = Color.Transparent,
+            focusedBorderColor = ModulaGold,
             unfocusedBorderColor = Color.Transparent,
             focusedContainerColor = Color.Transparent,
-            unfocusedContainerColor = Color.Transparent
+            unfocusedContainerColor = Color.Transparent,
+            cursorColor = ModulaGold,
+            focusedTextColor = ModulaTextPrimary,
+            unfocusedTextColor = ModulaTextPrimary
         )
     )
 }
 
 @Composable
 fun GlassTopBar(modifier: Modifier = Modifier, title: @Composable () -> Unit) {
-    Box(modifier = modifier.fillMaxWidth().height(64.dp).background(ColorBg0), contentAlignment = Alignment.Center) {
+    Box(modifier = modifier.fillMaxWidth().height(64.dp).background(ModulaBackground), contentAlignment = Alignment.Center) {
         title()
     }
 }
@@ -187,7 +236,7 @@ fun GlassTopBar(modifier: Modifier = Modifier, title: @Composable () -> Unit) {
 @Composable
 fun GlassBottomNav(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
     Row(
-        modifier = modifier.fillMaxWidth().height(80.dp).background(ColorBg0).border(1.dp, ColorBg3),
+        modifier = modifier.fillMaxWidth().height(80.dp).background(ModulaBackground).border(1.dp, ModulaSurfaceElevated),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
         content = content
@@ -197,37 +246,40 @@ fun GlassBottomNav(modifier: Modifier = Modifier, content: @Composable RowScope.
 @Composable
 fun GlassSideNav(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        modifier = modifier.width(240.dp).fillMaxHeight().background(ColorBg0).padding(16.dp),
+        modifier = modifier.width(240.dp).fillMaxHeight().background(ModulaBackground).padding(16.dp),
         content = content
     )
 }
 
 @Composable
 fun GlassBadge(text: String, modifier: Modifier = Modifier) {
-    Box(modifier = modifier.glass(GlassVariant.GOLD, 4.dp).padding(horizontal = 8.dp, vertical = 4.dp)) {
-        Text(text, style = ModulaTypography.labelSmall, color = ColorBg0)
+    Box(
+        modifier = modifier
+            .background(ModulaGold.copy(alpha = 0.15f), RoundedCornerShape(4.dp))
+            .border(1.dp, ModulaGold.copy(alpha = 0.45f), RoundedCornerShape(4.dp))
+            .padding(horizontal = 8.dp, vertical = 4.dp)
+    ) {
+        Text(text, style = ModulaTypography.labelSmall.copy(fontWeight = FontWeight.Bold), color = ModulaGold)
     }
 }
 
 @Composable
 fun GlassProgressBar(progress: Float, modifier: Modifier = Modifier) {
-    val themeAccent = com.modulamobile.ui.theme.LocalModulaColors.current.primary
-    Box(modifier = modifier.fillMaxWidth().height(4.dp).background(ColorBg2)) {
-        Box(modifier = Modifier.fillMaxWidth(progress).fillMaxHeight().background(themeAccent))
+    Box(modifier = modifier.fillMaxWidth().height(4.dp).background(ModulaSurfaceVariant)) {
+        Box(modifier = Modifier.fillMaxWidth(progress).fillMaxHeight().background(ModulaGold))
     }
 }
 
 @Composable
 fun GlassToggle(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
-    val themeAccent = com.modulamobile.ui.theme.LocalModulaColors.current.primary
     Switch(
         checked = checked,
         onCheckedChange = onCheckedChange,
         colors = SwitchDefaults.colors(
-            checkedThumbColor = themeAccent,
-            checkedTrackColor = ColorBg4,
-            uncheckedThumbColor = TextMuted,
-            uncheckedTrackColor = ColorBg3
+            checkedThumbColor = ModulaGold,
+            checkedTrackColor = ModulaGoldGlow40,
+            uncheckedThumbColor = ModulaTextMuted,
+            uncheckedTrackColor = ModulaSurfaceVariant
         ),
         modifier = modifier
     )
@@ -236,18 +288,16 @@ fun GlassToggle(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: 
 @Composable
 fun GlassSlider(value: Float, onValueChange: (Float) -> Unit, modifier: Modifier = Modifier, valueRange: ClosedFloatingPointRange<Float> = 0f..1f) {
     var localValue by androidx.compose.runtime.remember(value) { androidx.compose.runtime.mutableStateOf(value) }
-    val themeAccent = com.modulamobile.ui.theme.LocalModulaColors.current.primary
     Slider(
         value = localValue,
         onValueChange = { localValue = it },
         onValueChangeFinished = { onValueChange(localValue) },
         valueRange = valueRange,
         colors = SliderDefaults.colors(
-            thumbColor = themeAccent,
-            activeTrackColor = themeAccent,
-            inactiveTrackColor = ColorBg3
+            thumbColor = ModulaGold,
+            activeTrackColor = ModulaGold,
+            inactiveTrackColor = ModulaSurfaceElevated
         ),
         modifier = modifier
     )
 }
-

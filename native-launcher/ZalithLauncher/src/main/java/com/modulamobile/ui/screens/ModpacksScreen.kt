@@ -105,8 +105,11 @@ fun ModpacksScreen(
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = Color.Transparent,
                         unfocusedContainerColor = Color.Transparent,
-                        focusedBorderColor = Color.Transparent,
-                        unfocusedBorderColor = Color.Transparent
+                        focusedBorderColor = ModulaGold,
+                        unfocusedBorderColor = Color.Transparent,
+                        cursorColor = ModulaGold,
+                        focusedTextColor = ModulaTextPrimary,
+                        unfocusedTextColor = ModulaTextPrimary
                     ),
                     shape = RoundedCornerShape(16.dp),
                     leadingIcon = { 

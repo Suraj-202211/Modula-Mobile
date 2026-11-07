@@ -260,14 +260,14 @@ fun VersionListCard(version: DisplayVersion, isSelected: Boolean, onSelect: () -
             Box(
                 modifier = Modifier
                     .size(44.dp)
-                    .background(if (isSelected) Color.White.copy(alpha=0.2f) else Color(0xFF1F1F24), RoundedCornerShape(8.dp))
-                    .border(1.dp, if (isSelected) Color.White.copy(alpha=0.2f) else Color.White.copy(alpha=0.05f), RoundedCornerShape(8.dp)),
+                    .background(if (isSelected) ModulaGold.copy(alpha=0.18f) else Color(0xFF1F1F24), RoundedCornerShape(8.dp))
+                    .border(1.dp, if (isSelected) ModulaGold else Color.White.copy(alpha=0.08f), RoundedCornerShape(8.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 if (version.isInstalled) {
-                    Icon(Icons.Rounded.Inventory, contentDescription = "Package", tint = if (isSelected) Color.White else themeAccentColor, modifier = Modifier.size(24.dp))
+                    Icon(Icons.Rounded.Inventory, contentDescription = "Package", tint = if (isSelected) ModulaGold else themeAccentColor, modifier = Modifier.size(24.dp))
                 } else {
-                    Icon(Icons.Rounded.CloudDownload, contentDescription = "Download", tint = TextMuted, modifier = Modifier.size(24.dp))
+                    Icon(Icons.Rounded.CloudDownload, contentDescription = "Download", tint = ModulaTextMuted, modifier = Modifier.size(24.dp))
                 }
             }
             Spacer(modifier = Modifier.width(16.dp))
@@ -276,25 +276,25 @@ fun VersionListCard(version: DisplayVersion, isSelected: Boolean, onSelect: () -
                     Text(version.id, style = ModulaTypography.titleLarge.copy(fontSize = 18.sp), color = Color.White)
                     if (version.type.equals("release", ignoreCase = true)) {
                         Spacer(modifier = Modifier.width(8.dp))
-                        Box(modifier = Modifier.background(Color(0xFF1B5E20).copy(alpha=0.2f), RoundedCornerShape(4.dp)).border(1.dp, Color(0xFF4CAF50).copy(alpha=0.3f), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp)) {
-                            Text("STABLE", style = ModulaTypography.labelSmall.copy(fontSize = 8.sp, fontWeight = FontWeight.Bold), color = Color(0xFF4CAF50))
+                        Box(modifier = Modifier.background(ModulaSuccess.copy(alpha=0.2f), RoundedCornerShape(4.dp)).border(1.dp, ModulaSuccess.copy(alpha=0.4f), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp)) {
+                            Text("STABLE", style = ModulaTypography.labelSmall.copy(fontSize = 8.sp, fontWeight = FontWeight.Bold), color = ModulaSuccess)
                         }
                     }
                 }
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(version.type.uppercase(), style = ModulaTypography.labelSmall.copy(fontSize = 9.sp), color = if (isSelected) Color.White.copy(alpha=0.7f) else TextSecondary)
+                Text(version.type.uppercase(), style = ModulaTypography.labelSmall.copy(fontSize = 9.sp), color = if (isSelected) ModulaGold else TextSecondary)
             }
             
             if (version.isInstalled) {
                 if (isSelected) {
-                    Box(modifier = Modifier.size(40.dp).background(Color.White.copy(alpha=0.2f), CircleShape), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.White)
+                    Box(modifier = Modifier.size(40.dp).background(ModulaGold, CircleShape), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Check, contentDescription = null, tint = ModulaTextOnGold)
                     }
                 } else {
                     GlassGhostButton(text = "SELECT", onClick = { onSelect() }, modifier = Modifier.height(36.dp))
                 }
             } else {
-                GlassGhostButton(text = "GET", onClick = { onDownload() }, modifier = Modifier.height(36.dp))
+                GlassButton(text = "GET", onClick = { onDownload() }, variant = GlassVariant.GOLD, modifier = Modifier.height(36.dp))
             }
         }
     }

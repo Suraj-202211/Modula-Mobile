@@ -1,6 +1,7 @@
 package com.modulamobile.discord
 
 import android.util.Log
+import com.movtery.zalithlauncher.BuildConfig
 
 enum class AppState {
     IN_MENUS, LAUNCHING, IN_GAME, IDLE
@@ -40,7 +41,7 @@ class DiscordPresenceManager {
         }
         
         val stateText = when (state) {
-            AppState.IN_MENUS -> "v1.0.0-GOLDEN"
+            AppState.IN_MENUS -> "v${BuildConfig.VERSION_NAME}"
             AppState.LAUNCHING -> "Warming up JVM"
             AppState.IN_GAME -> "Singleplayer / Multiplayer"
             AppState.IDLE -> ""

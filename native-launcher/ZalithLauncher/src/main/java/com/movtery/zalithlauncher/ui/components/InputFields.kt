@@ -59,6 +59,8 @@ import com.movtery.zalithlauncher.ui.theme.cardColor
 import com.movtery.zalithlauncher.ui.theme.onCardColor
 import com.movtery.zalithlauncher.utils.string.toSingleLine
 
+import com.modulamobile.ui.theme.ModulaGold
+
 @Composable
 fun SimpleTextInputField(
     modifier: Modifier = Modifier,
@@ -70,7 +72,7 @@ fun SimpleTextInputField(
     shape: Shape = RoundedCornerShape(percent = 50),
     contextPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
     textStyle: TextStyle = TextStyle(color = contentColor).copy(fontSize = 12.sp),
-    cursorBrush: Brush = SolidColor(LocalTextSelectionColors.current.handleColor),
+    cursorBrush: Brush = SolidColor(ModulaGold),
     singleLine: Boolean = false,
 ) {
     Surface(
@@ -126,7 +128,7 @@ fun SmallOutlinedEditField(
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
     shape: Shape = OutlinedTextFieldDefaults.shape,
     textStyle: TextStyle = TextStyle(color = contentColor).copy(fontSize = 12.sp),
-    cursorBrush: Brush = SolidColor(LocalTextSelectionColors.current.handleColor),
+    cursorBrush: Brush = SolidColor(ModulaGold),
     keyboardOptions: KeyboardOptions? = null,
     keyboardActions: KeyboardActions? = null,
     singleLine: Boolean = false,

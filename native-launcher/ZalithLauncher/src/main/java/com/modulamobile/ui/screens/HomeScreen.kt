@@ -38,6 +38,7 @@ import java.net.URL
 
 import com.modulamobile.ui.theme.*
 import com.modulamobile.ui.theme.OrbitronFamily
+import com.movtery.zalithlauncher.BuildConfig
 import com.movtery.zalithlauncher.game.account.AccountsManager
 import com.movtery.zalithlauncher.game.version.installed.VersionsManager
 import com.movtery.zalithlauncher.setting.AllSettings
@@ -165,10 +166,16 @@ fun HomeScreen(
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
-                            GlassChip(
-                                text = "v${currentVersion.value?.getVersionName() ?: "1.0.0"}",
-                                selected = true
-                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                GlassChip(
+                                    text = "Minecraft Profile: ${currentVersion.value?.getVersionName() ?: "None"}",
+                                    selected = true
+                                )
+                                GlassChip(
+                                    text = "Launcher: ${BuildConfig.VERSION_NAME}",
+                                    selected = false
+                                )
+                            }
                             
                             Box(modifier = Modifier.size(48.dp).background(Color(0xFF1F1F1F), CircleShape).border(2.dp, themeAccentColor, CircleShape).clip(CircleShape).padding(4.dp), contentAlignment = Alignment.Center) {
                                 if (avatarUrl != null) {

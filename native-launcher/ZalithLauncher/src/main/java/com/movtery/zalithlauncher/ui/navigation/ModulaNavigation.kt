@@ -19,6 +19,9 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.movtery.zalithlauncher.ui.theme.*
+import com.modulamobile.ui.theme.ModulaGold
+import com.modulamobile.ui.theme.ModulaBackground
+import com.modulamobile.ui.theme.ModulaTextMuted
 
 sealed class ModulaScreen(val route: String, val title: String, val icon: ImageVector) {
     object Home : ModulaScreen("home", "Home", Icons.Rounded.Home)
@@ -44,7 +47,7 @@ fun ModulaBottomNavigation(navController: NavHostController) {
     val currentDestination = navBackStackEntry?.destination
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        // Top glow line
+        // Top golden glow accent line
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -53,9 +56,9 @@ fun ModulaBottomNavigation(navController: NavHostController) {
                     brush = Brush.horizontalGradient(
                         colors = listOf(
                             Color.Transparent,
-                            FluxGold.copy(alpha = 0.4f),
-                            FluxGold.copy(alpha = 0.6f),
-                            FluxGold.copy(alpha = 0.4f),
+                            ModulaGold.copy(alpha = 0.40f),
+                            ModulaGold.copy(alpha = 0.80f),
+                            ModulaGold.copy(alpha = 0.40f),
                             Color.Transparent
                         )
                     )
@@ -63,12 +66,12 @@ fun ModulaBottomNavigation(navController: NavHostController) {
         )
 
         NavigationBar(
-            containerColor = Bg0.copy(alpha = 0.95f),
+            containerColor = ModulaBackground.copy(alpha = 0.95f),
             tonalElevation = 0.dp,
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .height(80.dp) // Slightly taller to accommodate padding + 44dp containers
+                .height(80.dp)
                 .padding(horizontal = 4.dp)
         ) {
             bottomNavItems.forEach { screen ->
@@ -90,7 +93,7 @@ fun ModulaBottomNavigation(navController: NavHostController) {
                     label = {
                         Text(
                             text = screen.title.uppercase(),
-                            color = if (selected) FluxGold else TextMuted,
+                            color = if (selected) ModulaGold else ModulaTextMuted,
                             style = LabelSM.copy(
                                 fontSize = 9.sp,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
@@ -100,11 +103,11 @@ fun ModulaBottomNavigation(navController: NavHostController) {
                     },
                     selected = selected,
                     colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = FluxGold,
-                        unselectedIconColor = TextMuted,
-                        selectedTextColor = FluxGold,
-                        unselectedTextColor = TextMuted,
-                        indicatorColor = FluxGold.copy(alpha = 0.12f)
+                        selectedIconColor   = ModulaGold,
+                        unselectedIconColor = ModulaTextMuted,
+                        selectedTextColor   = ModulaGold,
+                        unselectedTextColor = ModulaTextMuted,
+                        indicatorColor      = ModulaGold.copy(alpha = 0.16f)
                     ),
                     onClick = {
                         navController.navigate(screen.route) {

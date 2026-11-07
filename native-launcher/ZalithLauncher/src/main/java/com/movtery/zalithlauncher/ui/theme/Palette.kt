@@ -19,18 +19,21 @@
 package com.movtery.zalithlauncher.ui.theme
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
-import com.movtery.zalithlauncher.setting.enums.isLauncherInDarkTheme
+import com.modulamobile.ui.theme.ModulaBackground
+import com.modulamobile.ui.theme.ModulaSurface
+import com.modulamobile.ui.theme.ModulaSurfaceVariant
+import com.modulamobile.ui.theme.ModulaTextPrimary
+import com.modulamobile.ui.theme.ModulaTextSecondary
 import com.movtery.zalithlauncher.ui.components.influencedByBackgroundColor
 
 /** 应用整体背景的颜色 */
 @Composable
-fun backgroundColor(): Color = MaterialTheme.colorScheme.surfaceContainer
+fun backgroundColor(): Color = ModulaBackground
+
 @Composable
-fun onBackgroundColor(): Color = MaterialTheme.colorScheme.onSurfaceVariant
+fun onBackgroundColor(): Color = ModulaTextSecondary
 
 /**
  * 卡片背景颜色
@@ -43,16 +46,18 @@ fun onBackgroundColor(): Color = MaterialTheme.colorScheme.onSurfaceVariant
 fun cardColor(
     influencedByBackground: Boolean = true
 ): Color = influencedByBackgroundColor(
-    color = MaterialTheme.colorScheme.surfaceBright,
+    color = ModulaSurfaceVariant,
     enabled = influencedByBackground
 )
+
 @Composable
-fun onCardColor(): Color = MaterialTheme.colorScheme.onSurface
+fun onCardColor(): Color = ModulaTextPrimary
+
 /**
  * 卡片顶部Title的背景颜色，半透明的surface
  */
 @Composable
-fun cardTitleColor(): Color = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)
+fun cardTitleColor(): Color = ModulaSurface.copy(alpha = 0.75f)
 
 /**
  * 卡片上的Item的背景颜色
@@ -61,16 +66,13 @@ fun cardTitleColor(): Color = MaterialTheme.colorScheme.surface.copy(alpha = 0.5
 @Composable
 fun itemColor(
     influencedByBackground: Boolean = true,
-    isDark: Boolean = isLauncherInDarkTheme()
+    isDark: Boolean = true
 ): Color {
     return influencedByBackgroundColor(
-        color = if (isDark) {
-            MaterialTheme.colorScheme.surfaceVariant
-        } else {
-            MaterialTheme.colorScheme.surfaceColorAtElevation(2.dp)
-        },
+        color = ModulaSurfaceVariant,
         enabled = influencedByBackground
     )
 }
+
 @Composable
-fun onItemColor() = MaterialTheme.colorScheme.onSurface
+fun onItemColor(): Color = ModulaTextPrimary

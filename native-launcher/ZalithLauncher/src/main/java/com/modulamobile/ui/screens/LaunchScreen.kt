@@ -255,14 +255,14 @@ fun LaunchScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(bottom = 16.dp)
-                            .border(1.dp, Color(0xFFFFB300).copy(alpha = 0.6f), RoundedCornerShape(8.dp))
+                            .border(1.dp, ModulaGold.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
                     ) {
                         Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
                                     Icons.Rounded.Warning,
                                     contentDescription = null,
-                                    tint = Color(0xFFFFB300),
+                                    tint = ModulaGold,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
@@ -272,7 +272,7 @@ fun LaunchScreen(
                                         fontWeight = FontWeight.Bold,
                                         letterSpacing = 1.sp
                                     ),
-                                    color = Color(0xFFFFB300)
+                                    color = ModulaGold
                                 )
                             }
                             Spacer(modifier = Modifier.height(8.dp))

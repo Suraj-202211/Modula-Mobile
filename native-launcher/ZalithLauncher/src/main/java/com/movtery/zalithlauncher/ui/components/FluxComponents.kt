@@ -10,6 +10,7 @@ import androidx.compose.ui.draw.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.unit.*
+import androidx.compose.ui.text.font.FontWeight
 import com.movtery.zalithlauncher.ui.theme.*
 
 // ── GLASS MODIFIER ───────────────────────────────
@@ -104,13 +105,8 @@ fun FluxButton(
                 modifier = modifier
                     .height(52.dp)
                     .clip(shape)
-                    .background(
-                        Brush.linearGradient(
-                            listOf(FluxGold,
-                                   FluxAmber,
-                                   FluxCopper)
-                        )
-                    )
+                    .background(FluxGold)
+                    .border(1.dp, FluxPale, shape)
                     .clickable(enabled = enabled,
                                onClick = onClick)
                     .padding(horizontal = 24.dp),
@@ -127,7 +123,7 @@ fun FluxButton(
                         Spacer(Modifier.width(8.dp))
                     Text(
                         text  = label,
-                        style = LabelLG,
+                        style = LabelLG.copy(fontWeight = FontWeight.Bold),
                         color = TextOnGold
                     )
                 }
@@ -139,7 +135,7 @@ fun FluxButton(
                 modifier = modifier
                     .height(52.dp)
                     .clip(shape)
-                    .border(1.dp, Glow35, shape)
+                    .border(1.5.dp, FluxGold, shape)
                     .clickable(enabled = enabled,
                                onClick = onClick)
                     .padding(horizontal = 24.dp),
@@ -147,7 +143,7 @@ fun FluxButton(
             ) {
                 Text(
                     text  = label,
-                    style = LabelLG,
+                    style = LabelLG.copy(fontWeight = FontWeight.Bold),
                     color = FluxGold
                 )
             }

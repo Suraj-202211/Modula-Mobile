@@ -26,6 +26,9 @@ import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.modulamobile.ui.theme.ModulaGold
+import com.modulamobile.ui.theme.ModulaTextOnGold
+import com.modulamobile.ui.theme.ModulaTextSecondary
 
 @Composable
 fun ContentCheckBox(
@@ -33,7 +36,11 @@ fun ContentCheckBox(
     onCheckedChange: ((Boolean) -> Unit)?,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    colors: CheckboxColors = CheckboxDefaults.colors(),
+    colors: CheckboxColors = CheckboxDefaults.colors(
+        checkedColor = ModulaGold,
+        checkmarkColor = ModulaTextOnGold,
+        uncheckedColor = ModulaTextSecondary
+    ),
     interactionSource: MutableInteractionSource? = null,
     content: @Composable () -> Unit
 ) {

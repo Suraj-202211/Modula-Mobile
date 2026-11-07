@@ -22,6 +22,7 @@ import com.movtery.zalithlauncher.setting.AllSettings
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import com.modulamobile.ui.glass.*
+import com.movtery.zalithlauncher.BuildConfig
 import kotlinx.coroutines.launch
 
 @Composable
@@ -202,11 +203,11 @@ fun SettingsScreen(
                                 Box(
                                     modifier = Modifier
                                         .clickable { viewModel.setThemeSelection(theme) }
-                                        .background(Color(0xFF15151A), RoundedCornerShape(4.dp))
-                                        .border(1.dp, if (isSelected) themeAccentColor else Color(0xFF2A2A35), RoundedCornerShape(4.dp))
+                                        .background(if (isSelected) ModulaGold.copy(alpha = 0.15f) else Color(0xFF15151A), RoundedCornerShape(4.dp))
+                                        .border(1.dp, if (isSelected) ModulaGold else Color(0xFF2A2A35), RoundedCornerShape(4.dp))
                                         .padding(horizontal = 12.dp, vertical = 8.dp)
                                 ) {
-                                    Text(theme, style = ModulaTypography.labelSmall.copy(fontSize = 9.sp), color = if (isSelected) themeAccentColor else TextMuted)
+                                    Text(theme, style = ModulaTypography.labelSmall.copy(fontSize = 9.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium), color = if (isSelected) ModulaGold else TextMuted)
                                 }
                             }
                         }
@@ -446,9 +447,9 @@ fun SettingsScreen(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text("MODULA MOBILE", style = ModulaTypography.titleLarge, color = Color.White)
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    GlassBadge("V1.0.0-GOLDEN")
+                                    GlassBadge("v${BuildConfig.VERSION_NAME}")
                                 }
-                                Text("BUILD 2026-05-22", style = ModulaTypography.labelSmall.copy(fontSize = 9.sp), color = TextMuted)
+                                Text("BUILD ${BuildConfig.VERSION_CODE}", style = ModulaTypography.labelSmall.copy(fontSize = 9.sp), color = TextMuted)
                             }
                         }
                         
@@ -482,7 +483,7 @@ fun SettingsScreen(
                             }
                         }
                     }, modifier = Modifier.fillMaxWidth())
-                    GlassButton("LOGOUT SESSION", onClick = { showLogoutDialog = true }, modifier = Modifier.fillMaxWidth())
+                    GlassGhostButton("LOGOUT SESSION", onClick = { showLogoutDialog = true }, modifier = Modifier.fillMaxWidth())
                 }
             }
         }

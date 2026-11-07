@@ -42,6 +42,9 @@ import androidx.compose.ui.unit.dp
 import com.movtery.zalithlauncher.ui.theme.itemColor
 import com.movtery.zalithlauncher.ui.theme.onItemColor
 
+import com.modulamobile.ui.theme.ModulaGold
+import com.modulamobile.ui.theme.ModulaTextMuted
+
 @Composable
 fun RadioCard(
     selected: Boolean,
@@ -51,7 +54,10 @@ fun RadioCard(
     enabled: Boolean = true,
     color: Color = itemColor(false),
     contentColor: Color = onItemColor(),
-    radioColors: RadioButtonColors = RadioButtonDefaults.colors(),
+    radioColors: RadioButtonColors = RadioButtonDefaults.colors(
+        selectedColor = ModulaGold,
+        unselectedColor = ModulaTextMuted
+    ),
     interactionSource: MutableInteractionSource? = null,
     textStyle: TextStyle = MaterialTheme.typography.bodyMedium,
 ) {

@@ -2,24 +2,32 @@ package com.movtery.zalithlauncher.ui.theme
 
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import com.modulamobile.ui.theme.*
 
 private val ModulaDarkColorScheme = darkColorScheme(
-    primary          = FluxGold,
-    onPrimary        = TextOnGold,
-    primaryContainer = Bg4,
-    secondary        = FluxAmber,
-    onSecondary      = TextOnGold,
-    tertiary         = FluxCopper,
-    background       = Bg1,
-    onBackground     = TextPrimary,
-    surface          = Bg2,
-    onSurface        = TextPrimary,
-    surfaceVariant   = Bg3,
-    onSurfaceVariant = TextSecondary,
-    outline          = Glow20,
-    outlineVariant   = Glow10,
-    error            = StateError,
-    onError          = TextHero
+    primary                 = ModulaGold,
+    onPrimary               = ModulaTextOnGold,
+    primaryContainer        = ModulaSurfaceFloating,
+    onPrimaryContainer      = ModulaGold,
+    secondary               = ModulaGold,
+    onSecondary             = ModulaTextOnGold,
+    secondaryContainer      = ModulaSurfaceElevated,
+    onSecondaryContainer    = ModulaTextPrimary,
+    tertiary                = ModulaGoldHover,
+    onTertiary              = ModulaTextOnGold,
+    background              = ModulaBackground,
+    onBackground            = ModulaTextPrimary,
+    surface                 = ModulaSurface,
+    onSurface               = ModulaTextPrimary,
+    surfaceVariant          = ModulaSurfaceVariant,
+    onSurfaceVariant        = ModulaTextSecondary,
+    surfaceContainer        = ModulaSurfaceElevated,
+    surfaceContainerHigh    = ModulaSurfaceFloating,
+    surfaceContainerHighest = ModulaSurfaceHighest,
+    outline                 = ModulaGoldGlow20,
+    outlineVariant          = ModulaGoldGlow10,
+    error                   = ModulaError,
+    onError                 = ModulaTextPrimary
 )
 
 @Composable

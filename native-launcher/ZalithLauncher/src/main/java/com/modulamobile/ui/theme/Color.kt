@@ -2,56 +2,80 @@ package com.modulamobile.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
+// =========================================================================
+// 1. Centralized Semantic Colour Tokens
+// Modula Mobile Global Golden Accent Architecture (#FFD700)
+// =========================================================================
+
+// Primary Golden Accent (HEX: #FFD700, RGB: 255, 215, 0)
+val ModulaGold             = Color(0xFFFFD700)
+val ModulaGoldHover        = Color(0xFFFFE033) // Light gold for interactive hover / press
+val ModulaGoldGlow05       = Color(0x0DFFD700) // 5% alpha subtle glow
+val ModulaGoldGlow10       = Color(0x1AFFD700) // 10% alpha selection indicator
+val ModulaGoldGlow20       = Color(0x33FFD700) // 20% alpha card border
+val ModulaGoldGlow40       = Color(0x66FFD700) // 40% alpha active border
+val ModulaGoldGlow60       = Color(0x99FFD700) // 60% alpha prominent border
+val ModulaGoldGlow80       = Color(0xCCFFD700) // 80% alpha intense highlight
+
+// Background & Surface Depth Layers (Near-Black & Dark Charcoal Surfaces)
+val ModulaBackground       = Color(0xFF04040A) // Base canvas (near-black)
+val ModulaSurface          = Color(0xFF080810) // Primary surface / dark charcoal
+val ModulaSurfaceVariant   = Color(0xFF0C0C16) // Card and container surfaces
+val ModulaSurfaceElevated  = Color(0xFF10101C) // Elevated cards, menus, headers
+val ModulaSurfaceFloating  = Color(0xFF161626) // Floating dialogs & sheets
+val ModulaSurfaceHighest   = Color(0xFF1C1C30) // Tooltips & top-level overlays
+
+// Typography Hierarchy (White / Grey / Gold Contrast)
+val ModulaTextPrimary      = Color(0xFFFFFFFF) // Main text: clean crisp white
+val ModulaTextSecondary    = Color(0xFFAAAAAA) // Secondary text: muted light grey
+val ModulaTextMuted        = Color(0xFF6E6E88) // Tertiary / placeholder text
+val ModulaTextGold         = ModulaGold        // Highlight text in gold
+val ModulaTextOnGold       = Color(0xFF060609) // High-contrast text on golden elements
+
+// Functional Status Colours (Strictly Preserved - NOT Yellow)
+val ModulaSuccess          = Color(0xFF22C55E) // Semantic success / active / verified
+val ModulaWarning          = Color(0xFFF59E0B) // Semantic warning
+val ModulaError            = Color(0xFFEF4444) // Semantic error / destructive
+val ModulaInfo             = Color(0xFF3B82F6) // Semantic informational
+
+// =========================================================================
+// 2. Compatibility Aliases for Modula Mobile & Zalith UI Components
+// =========================================================================
+
 // Deep Void Background Layers
-val ColorBg0 = Color(0xFF04040A) // Base / Canvas
-val ColorBg1 = Color(0xFF080810) // Base / Canvas (Secondary)
-val ColorBg2 = Color(0xFF0C0C16) // Card & Container Surfaces
-val ColorBg3 = Color(0xFF10101C) // Card & Container Surfaces (Elevated)
-val ColorBg4 = Color(0xFF161626) // Floating Surfaces
-val ColorBg5 = Color(0xFF1C1C30) // Floating Surfaces (Highest)
+val ColorBg0 = ModulaBackground
+val ColorBg1 = ModulaSurface
+val ColorBg2 = ModulaSurfaceVariant
+val ColorBg3 = ModulaSurfaceElevated
+val ColorBg4 = ModulaSurfaceFloating
+val ColorBg5 = ModulaSurfaceHighest
 
-// Golden Flux Primary Palette
-val FluxGold   = Color(0xFFFFD700)
-val FluxAmber  = Color(0xFFFFA500)
-val FluxCopper = Color(0xFFFF6B00)
-val FluxPale   = Color(0xFFFFE566)
-val FluxDim    = Color(0xFFCC9900)
+// Golden Primary Palette
+val FluxGold   = ModulaGold
+val FluxAmber  = ModulaGold
+val FluxCopper = ModulaGold
+val FluxPale   = ModulaGoldHover
+val FluxDim    = Color(0xFFCCA800)
 
-// Legacy Aliases for Compatibility
-val GoldBright = FluxGold
-val GoldMid    = FluxAmber
-val GoldDeep   = FluxCopper
-val GoldGlow10 = FluxGold.copy(alpha = 0.10f)
-val GoldGlow20 = FluxGold.copy(alpha = 0.20f)
-val GoldGlow40 = FluxGold.copy(alpha = 0.40f)
-val GoldGlow60 = FluxGold.copy(alpha = 0.60f)
+// Legacy Aliases
+val GoldBright = ModulaGold
+val GoldMid    = ModulaGold
+val GoldDeep   = ModulaGold
+val GoldGlow10 = ModulaGoldGlow10
+val GoldGlow20 = ModulaGoldGlow20
+val GoldGlow40 = ModulaGoldGlow40
+val GoldGlow60 = ModulaGoldGlow60
 
-// Onyx System
-val OnyxCanvas = Color(0xFF000000)
-val OnyxAccent = Color(0xFF334155)
-
-// Volcanic System
-val VolcanicCanvas = Color(0xFF450A0A)
-val VolcanicAccent = Color(0xFFDC2626)
-
-// Neon System
-val NeonCanvas = Color(0xFF1E1B4B)
-val NeonAccent = Color(0xFFC026D3)
-
-// Arctic System
-val ArcticCanvas = Color(0xFF0C4A6E)
-val ArcticAccent = Color(0xFF38BDF8)
-
-// Typography & Readability Palette
-val TextHero      = Color(0xFFFFFFFF)
-val TextPrimary   = Color(0xFFF2F2F2)
-val TextSecondary = Color(0xFFAAAAAA)
-val TextMuted     = Color(0xFF5C5C78)
-val TextGold      = FluxGold
-val TextOnGold    = Color(0xFF060609)
+// Typography Palette
+val TextHero      = ModulaTextPrimary
+val TextPrimary   = ModulaTextPrimary
+val TextSecondary = ModulaTextSecondary
+val TextMuted     = ModulaTextMuted
+val TextGold      = ModulaGold
+val TextOnGold    = ModulaTextOnGold
 
 // Functional Status Colors
-val ColorSuccess = Color(0xFF22C55E)
-val ColorWarning = Color(0xFFF59E0B)
-val ColorError   = Color(0xFFEF4444)
-val ColorInfo    = Color(0xFF3B82F6)
+val ColorSuccess = ModulaSuccess
+val ColorWarning = ModulaWarning
+val ColorError   = ModulaError
+val ColorInfo    = ModulaInfo

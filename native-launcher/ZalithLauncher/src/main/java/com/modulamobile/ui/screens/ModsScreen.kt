@@ -139,8 +139,11 @@ fun ModsScreen(
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = Color.Transparent,
                         unfocusedContainerColor = Color.Transparent,
-                        focusedBorderColor = Color.Transparent,
-                        unfocusedBorderColor = Color.Transparent
+                        focusedBorderColor = ModulaGold,
+                        unfocusedBorderColor = Color.Transparent,
+                        cursorColor = ModulaGold,
+                        focusedTextColor = ModulaTextPrimary,
+                        unfocusedTextColor = ModulaTextPrimary
                     ),
                     shape = RoundedCornerShape(12.dp),
                     leadingIcon = {
@@ -964,11 +967,11 @@ fun RealModCard(mod: ModrinthMod, isInstalled: Boolean, onInstall: () -> Unit) {
                     Box(
                         modifier = Modifier
                             .size(30.dp)
-                            .glass(GlassVariant.DARK, 4.dp)
+                            .glass(GlassVariant.GOLD, 4.dp)
                             .clickable { onInstall() },
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Rounded.Download, contentDescription = "Download", tint = Color.White, modifier = Modifier.size(15.dp))
+                        Icon(Icons.Rounded.Download, contentDescription = "Download", tint = ModulaTextOnGold, modifier = Modifier.size(15.dp))
                     }
                 }
             }

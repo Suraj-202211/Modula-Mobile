@@ -58,9 +58,9 @@ fun UpdateBanner(
     onDismiss: () -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val accentYellow = Color(0xFFFFCC00)
-    val cardBackground = Color(0xFF0F141C)
-    val textSecondaryColor = Color(0xFF9E9E9E)
+    val accentYellow = ModulaGold
+    val cardBackground = ModulaSurfaceVariant
+    val textSecondaryColor = ModulaTextSecondary
 
     val patchBytes = info.patchSizeBytes ?: 0L
     val fullBytes = info.apkSizeBytes

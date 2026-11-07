@@ -14,31 +14,30 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.modulamobile.ui.settings.SettingsViewModel
 
 @Composable
-fun getDynamicColorScheme(themeName: String) = darkColorScheme(
-    primary = when (themeName) {
-        "DEFAULT" -> FluxGold
-        "ONYX"    -> OnyxAccent
-        "VOLCANIC"-> VolcanicAccent
-        "NEON"    -> NeonAccent
-        "ARCTIC"  -> ArcticAccent
-        else -> FluxGold
-    },
-    background = when (themeName) {
-        "DEFAULT" -> ColorBg0
-        "ONYX" -> OnyxCanvas
-        "VOLCANIC" -> VolcanicCanvas
-        "NEON" -> NeonCanvas
-        "ARCTIC" -> ArcticCanvas
-        else -> ColorBg0
-    },
-    surface = ColorBg1,
-    surfaceVariant = ColorBg2,
-    error = ColorError,
-    onPrimary = ColorBg0,
-    onBackground = TextPrimary,
-    onSurface = TextPrimary,
-    onSurfaceVariant = TextSecondary,
-    onError = ColorBg0
+fun getDynamicColorScheme(themeName: String = "DEFAULT") = darkColorScheme(
+    primary                 = ModulaGold,
+    onPrimary               = ModulaTextOnGold,
+    primaryContainer        = ModulaSurfaceFloating,
+    onPrimaryContainer      = ModulaGold,
+    secondary               = ModulaGold,
+    onSecondary             = ModulaTextOnGold,
+    secondaryContainer      = ModulaSurfaceElevated,
+    onSecondaryContainer    = ModulaTextPrimary,
+    tertiary                = ModulaGoldHover,
+    onTertiary              = ModulaTextOnGold,
+    background              = ModulaBackground,
+    onBackground            = ModulaTextPrimary,
+    surface                 = ModulaSurface,
+    onSurface               = ModulaTextPrimary,
+    surfaceVariant          = ModulaSurfaceVariant,
+    onSurfaceVariant        = ModulaTextSecondary,
+    surfaceContainer        = ModulaSurfaceElevated,
+    surfaceContainerHigh    = ModulaSurfaceFloating,
+    surfaceContainerHighest = ModulaSurfaceHighest,
+    outline                 = ModulaGoldGlow20,
+    outlineVariant          = ModulaGoldGlow10,
+    error                   = ModulaError,
+    onError                 = ModulaTextPrimary
 )
 
 @Composable

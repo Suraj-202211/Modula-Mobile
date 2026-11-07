@@ -49,18 +49,34 @@ configure<com.github.megatronking.stringfog.plugin.StringFogExtension> {
     mode = com.github.megatronking.stringfog.plugin.StringFogMode.bytes
 }
 
+val releaseKeystorePath: String? = System.getenv("MODULA_RELEASE_KEYSTORE")
+val releaseStorePassword: String? = System.getenv("MODULA_RELEASE_STORE_PASSWORD")
+val releaseKeyAlias: String? = System.getenv("MODULA_RELEASE_KEY_ALIAS")
+val releaseKeyPassword: String? = System.getenv("MODULA_RELEASE_KEY_PASSWORD")
+
+val hasReleaseSigning: Boolean = !releaseKeystorePath.isNullOrBlank() &&
+        !releaseStorePassword.isNullOrBlank() &&
+        !releaseKeyAlias.isNullOrBlank() &&
+        !releaseKeyPassword.isNullOrBlank()
+
 android {
     namespace = "com.movtery.zalithlauncher"
     compileSdk = 35
 
     signingConfigs {
         create("releaseBuild") {
-            storeFile = file("zalith_launcher_debug.jks")
-            storePassword = defaultStorePassword
-            keyAlias = "movtery_zalith_debug"
-            keyPassword = defaultKeyPassword
-            enableV1Signing = true
-            enableV2Signing = true
+            if (hasReleaseSigning) {
+                val ksFile = File(releaseKeystorePath!!)
+                if (!ksFile.exists()) {
+                    throw GradleException("MODULA_RELEASE_KEYSTORE specified at '$releaseKeystorePath' does not exist.")
+                }
+                storeFile = ksFile
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+                enableV1Signing = true
+                enableV2Signing = true
+            }
         }
         create("debugBuild") {
             storeFile = file("zalith_launcher_debug.jks")
@@ -94,7 +110,11 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("releaseBuild")
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("releaseBuild")
+            } else {
+                signingConfig = null
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -201,6 +221,34 @@ android {
 kotlin {
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_17)
+    }
+}
+
+gradle.taskGraph.whenReady {
+    val hasReleasePackagingTask = allTasks.any { task ->
+        (task.name.startsWith("assemble") || task.name.startsWith("bundle") || task.name.startsWith("package")) &&
+        task.name.contains("Release", ignoreCase = true)
+    }
+    if (hasReleasePackagingTask) {
+        val missingEnv = mutableListOf<String>()
+        if (releaseKeystorePath.isNullOrBlank()) missingEnv.add("MODULA_RELEASE_KEYSTORE")
+        if (releaseStorePassword.isNullOrBlank()) missingEnv.add("MODULA_RELEASE_STORE_PASSWORD")
+        if (releaseKeyAlias.isNullOrBlank()) missingEnv.add("MODULA_RELEASE_KEY_ALIAS")
+        if (releaseKeyPassword.isNullOrBlank()) missingEnv.add("MODULA_RELEASE_KEY_PASSWORD")
+
+        if (missingEnv.isNotEmpty()) {
+            throw GradleException(
+                "Production release signing validation failed: Missing required environment variable(s): ${missingEnv.joinToString(", ")}. " +
+                "Debug keystore fallback is strictly prohibited for production release builds."
+            )
+        }
+        val ksFile = File(releaseKeystorePath!!)
+        if (!ksFile.exists()) {
+            throw GradleException(
+                "Production release signing validation failed: Keystore file not found at path '$releaseKeystorePath'. " +
+                "Ensure the MODULA_RELEASE_KEYSTORE environment variable points to a valid keystore file."
+            )
+        }
     }
 }
 

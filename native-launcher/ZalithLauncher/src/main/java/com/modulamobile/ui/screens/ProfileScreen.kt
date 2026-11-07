@@ -115,7 +115,7 @@ fun ProfileScreen(
                         Box(
                             modifier = Modifier
                                 .size(128.dp)
-                                .border(2.dp, if (isMicrosoft) themeAccentColor else Color.White.copy(alpha=0.1f), CircleShape)
+                                .border(2.dp, if (isMicrosoft) ModulaGold else ModulaGold.copy(alpha=0.4f), CircleShape)
                                 .background(ColorBg2, CircleShape)
                                 .clip(CircleShape)
                                 .padding(4.dp),
@@ -194,7 +194,7 @@ fun ProfileScreen(
                             
                             GlassButton(
                                 text = if (showSkinEditor) "CLOSE" else "MANAGE",
-                                variant = GlassVariant.DARK,
+                                variant = GlassVariant.GOLD,
                                 onClick = { showSkinEditor = !showSkinEditor },
                                 modifier = Modifier.height(28.dp).padding(horizontal = 8.dp)
                             )

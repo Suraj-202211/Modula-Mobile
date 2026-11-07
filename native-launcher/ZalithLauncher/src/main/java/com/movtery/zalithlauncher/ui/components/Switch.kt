@@ -36,13 +36,23 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.movtery.zalithlauncher.R
 
+import com.modulamobile.ui.theme.ModulaGold
+import com.modulamobile.ui.theme.ModulaTextMuted
+import com.modulamobile.ui.theme.ModulaSurfaceVariant
+
 @Composable
 fun DefaultSwitch(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    colors: SwitchColors = SwitchDefaults.colors(),
+    colors: SwitchColors = SwitchDefaults.colors(
+        checkedThumbColor = ModulaGold,
+        checkedTrackColor = ModulaGold.copy(alpha = 0.40f),
+        checkedBorderColor = ModulaGold,
+        uncheckedThumbColor = ModulaTextMuted,
+        uncheckedTrackColor = ModulaSurfaceVariant
+    ),
     interactionSource: MutableInteractionSource? = null
 ) {
     Switch(

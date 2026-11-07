@@ -1,41 +1,64 @@
 package com.movtery.zalithlauncher.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import com.modulamobile.ui.theme.ModulaGold
+import com.modulamobile.ui.theme.ModulaGoldHover
+import com.modulamobile.ui.theme.ModulaGoldGlow05
+import com.modulamobile.ui.theme.ModulaGoldGlow10
+import com.modulamobile.ui.theme.ModulaGoldGlow20
+import com.modulamobile.ui.theme.ModulaGoldGlow40
+import com.modulamobile.ui.theme.ModulaGoldGlow60
+import com.modulamobile.ui.theme.ModulaGoldGlow80
+import com.modulamobile.ui.theme.ModulaBackground
+import com.modulamobile.ui.theme.ModulaSurface
+import com.modulamobile.ui.theme.ModulaSurfaceVariant
+import com.modulamobile.ui.theme.ModulaSurfaceElevated
+import com.modulamobile.ui.theme.ModulaSurfaceFloating
+import com.modulamobile.ui.theme.ModulaSurfaceHighest
+import com.modulamobile.ui.theme.ModulaTextPrimary
+import com.modulamobile.ui.theme.ModulaTextSecondary
+import com.modulamobile.ui.theme.ModulaTextMuted
+import com.modulamobile.ui.theme.ModulaTextGold
+import com.modulamobile.ui.theme.ModulaTextOnGold
+import com.modulamobile.ui.theme.ModulaSuccess
+import com.modulamobile.ui.theme.ModulaWarning
+import com.modulamobile.ui.theme.ModulaError
+import com.modulamobile.ui.theme.ModulaInfo
 
-// Background depth layers
-val Bg0          = Color(0xFF04040A)
-val Bg1          = Color(0xFF080810)
-val Bg2          = Color(0xFF0C0C16)
-val Bg3          = Color(0xFF10101C)
-val Bg4          = Color(0xFF161626)
-val Bg5          = Color(0xFF1C1C30)
+// Background depth layers (Near-black / dark charcoal surfaces)
+val Bg0          = ModulaBackground
+val Bg1          = ModulaSurface
+val Bg2          = ModulaSurfaceVariant
+val Bg3          = ModulaSurfaceElevated
+val Bg4          = ModulaSurfaceFloating
+val Bg5          = ModulaSurfaceHighest
 
-// Golden Flux palette
-val FluxGold     = Color(0xFFFFD700)
-val FluxAmber    = Color(0xFFFFA500)
-val FluxCopper   = Color(0xFFFF6B00)
-val FluxPale     = Color(0xFFFFE566)
-val FluxDim      = Color(0xFFCC9900)
+// Golden palette (#FFD700 - RGB 255, 215, 0)
+val FluxGold     = ModulaGold
+val FluxAmber    = ModulaGold
+val FluxCopper   = ModulaGold
+val FluxPale     = ModulaGoldHover
+val FluxDim      = Color(0xFFCCA800)
 
 // Glow overlays
-val Glow05       = Color(0x0DFFD700)
-val Glow10       = Color(0x1AFFD700)
-val Glow20       = Color(0x33FFD700)
-val Glow35       = Color(0x59FFD700)
-val Glow60       = Color(0x99FFD700)
-val Glow80       = Color(0xCCFFD700)
+val Glow05       = ModulaGoldGlow05
+val Glow10       = ModulaGoldGlow10
+val Glow20       = ModulaGoldGlow20
+val Glow35       = ModulaGold.copy(alpha = 0.35f)
+val Glow60       = ModulaGoldGlow60
+val Glow80       = ModulaGoldGlow80
 
 // Text
-val TextHero      = Color(0xFFFFFFFF)
-val TextPrimary   = Color(0xFFF2F2F2)
-val TextSecondary = Color(0xFFAAAAAA)
-val TextMuted     = Color(0xFF5C5C78)
-val TextGold      = Color(0xFFFFD700)
-val TextOnGold    = Color(0xFF060609)
+val TextHero      = ModulaTextPrimary
+val TextPrimary   = ModulaTextPrimary
+val TextSecondary = ModulaTextSecondary
+val TextMuted     = ModulaTextMuted
+val TextGold      = ModulaTextGold
+val TextOnGold    = ModulaTextOnGold
 
 // Status
-val StateSuccess  = Color(0xFF22C55E)
-val StateError    = Color(0xFFEF4444)
-val StateWarning  = Color(0xFFF59E0B)
-val StateInfo     = Color(0xFF3B82F6)
+val StateSuccess  = ModulaSuccess
+val StateError    = ModulaError
+val StateWarning  = ModulaWarning
+val StateInfo     = ModulaInfo
 val DiscordBlue   = Color(0xFF5865F2)
