@@ -38,7 +38,9 @@ BANNED_SUBJECT_DNS: Set[str] = {
 
 # Approved production signing key allowlist (SHA-256 fingerprints).
 # Empty until Milestone 8 key generation is explicitly authorized.
-APPROVED_PRODUCTION_FINGERPRINTS: Set[str] = set()
+APPROVED_PRODUCTION_FINGERPRINTS: Set[str] = {
+    "c8f601ac54dfe52aa02f0c4d301bc37e8ff90d9e581004c51afd51b0cf2dcfa2",
+}
 
 
 def validate_fingerprint(fp: str, expected_type: str = "sha256") -> Tuple[bool, str]:
