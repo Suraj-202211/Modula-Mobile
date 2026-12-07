@@ -3,9 +3,11 @@ package com.modulamobile.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -21,9 +23,21 @@ import com.modulamobile.ui.theme.*
 import com.movtery.zalithlauncher.setting.AllSettings
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
+import com.modulamobile.ui.components.*
 import com.modulamobile.ui.glass.*
 import com.movtery.zalithlauncher.BuildConfig
 import kotlinx.coroutines.launch
+import com.modulamobile.migration.MigrationExportEngine
+import com.modulamobile.migration.MigrationImportEngine
+import com.modulamobile.migration.SettingsMigrationManager
+import com.movtery.zalithlauncher.game.account.AccountsManager
+import com.movtery.zalithlauncher.game.path.GamePathManager
+import com.movtery.zalithlauncher.game.version.installed.VersionsManager
+import com.movtery.zalithlauncher.path.PathManager
+import java.io.File
+import java.io.FileOutputStream
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun GlassSectionHeader(title: String, modifier: Modifier = Modifier) {
@@ -57,17 +71,13 @@ fun SettingsScreen(
     val context = androidx.compose.ui.platform.LocalContext.current
     val upgradeViewModel: com.movtery.zalithlauncher.viewmodel.LauncherUpgradeViewModel = androidx.lifecycle.viewmodel.compose.viewModel(context as androidx.activity.ComponentActivity)
     val scope = rememberCoroutineScope()
-    val migrationLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        if (result.resultCode == android.app.Activity.RESULT_OK) {
-            android.widget.Toast.makeText(context, "Migration started", android.widget.Toast.LENGTH_SHORT).show()
-        }
-    }
-    
-    // Sync JVM args locally when it changes globally
-    LaunchedEffect(jvmArgs) { tempJvmArgs = jvmArgs }
-    
+
+    var isExporting by remember { mutableStateOf(false) }
+    var isImporting by remember { mutableStateOf(false) }
+    var migrationStatusTitle by remember { mutableStateOf("") }
+    var migrationStatusMessage by remember { mutableStateOf("") }
+    var showMigrationStatusDialog by remember { mutableStateOf(false) }
+
     val themeSelection by viewModel.themeSelection.collectAsState()
     val particleDensity by viewModel.particleDensity.collectAsState()
     val motionInterpolation by viewModel.motionInterpolation.collectAsState()
@@ -88,6 +98,132 @@ fun SettingsScreen(
     val bigCoreAffinity by viewModel.bigCoreAffinity.collectAsState()
     val useSurfaceView by viewModel.useSurfaceView.collectAsState()
 
+    val exportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/octet-stream")
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                isExporting = true
+                try {
+                    val result = withContext(Dispatchers.IO) {
+                        val candidates = MigrationExportEngine().collectExportCandidates(
+                            gameHomeDir = File(GamePathManager.getCurrentPath()),
+                            controlLayoutsDir = PathManager.DIR_CONTROL_LAYOUTS,
+                            skinsDir = PathManager.DIR_ACCOUNT_SKIN,
+                            capesDir = PathManager.DIR_ACCOUNT_CAPE
+                        )
+                        val accounts = AccountsManager.accountsFlow.value
+                        val sanitizedAccounts = SettingsMigrationManager.sanitizeAccounts(accounts)
+                        val serializedSettings = SettingsMigrationManager.serializeSettings(
+                            ramAllocationMb = ramAllocationMb ?: 2048,
+                            fpsUnlock = unlockFps,
+                            jvmArgs = jvmArgs,
+                            discordRpc = richPresence,
+                            motionBlur = motionInterpolation.toFloat() / 100f,
+                            particleIntensity = particleDensity.toFloat() / 100f
+                        )
+                        val outputStream = context.contentResolver.openOutputStream(uri)
+                            ?: throw java.io.IOException("Cannot open output stream for URI: $uri")
+                        outputStream.use { out ->
+                            MigrationExportEngine().createBackupArchive(
+                                outputStream = out,
+                                candidates = candidates,
+                                settings = serializedSettings,
+                                accounts = sanitizedAccounts,
+                                sourcePackage = context.packageName,
+                                sourceVersionName = BuildConfig.VERSION_NAME,
+                                sourceVersionCode = BuildConfig.VERSION_CODE
+                            )
+                        }
+                    }
+                    migrationStatusTitle = "Backup Export Successful"
+                    migrationStatusMessage = "Created .modulabackup archive with ${result.entryCount} entries (${result.totalUncompressedBytes / 1024} KB uncompressed).\n\nInstances: ${result.instances.size}\nAccounts: ${result.accounts.size}\nSettings: Preserved"
+                    showMigrationStatusDialog = true
+                } catch (e: Exception) {
+                    migrationStatusTitle = "Backup Export Failed"
+                    migrationStatusMessage = e.message ?: "Unknown export error occurred."
+                    showMigrationStatusDialog = true
+                } finally {
+                    isExporting = false
+                }
+            }
+        }
+    }
+
+    val importLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                isImporting = true
+                try {
+                    val importResult = withContext(Dispatchers.IO) {
+                        val tempArchive = File(context.cacheDir, "temp_import_${System.currentTimeMillis()}.modulabackup")
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            FileOutputStream(tempArchive).use { output ->
+                                input.copyTo(output)
+                            }
+                        } ?: throw java.io.IOException("Cannot open input stream for URI: $uri")
+
+                        val engine = MigrationImportEngine(
+                            stagingBaseDir = context.cacheDir,
+                            targetGameHome = File(GamePathManager.getCurrentPath()),
+                            targetControlsDir = PathManager.DIR_CONTROL_LAYOUTS,
+                            targetSkinsDir = PathManager.DIR_ACCOUNT_SKIN,
+                            targetCapesDir = PathManager.DIR_ACCOUNT_CAPE
+                        )
+
+                        val statFs = android.os.StatFs(context.filesDir.absolutePath)
+                        val availableBytes = statFs.availableBytes
+
+                        val manifest = engine.readManifest(tempArchive)
+                        val res = engine.executeImport(
+                            archiveFile = tempArchive,
+                            availableStorageBytes = availableBytes
+                        )
+
+                        // Reconstruct accounts
+                        manifest.accounts.forEach { accMeta ->
+                            val restoredAccount = SettingsMigrationManager.deserializeAccount(accMeta, java.util.UUID.randomUUID().toString())
+                            AccountsManager.suspendSaveAccount(restoredAccount)
+                        }
+
+                        // Restore settings to ViewModel
+                        manifest.settings?.let { s ->
+                            viewModel.setMotionInterpolation((s.motionBlur * 100f).toInt())
+                            viewModel.setParticleDensity((s.particleIntensity * 100f).toInt())
+                            viewModel.setUnlockFps(s.fpsUnlock)
+                            viewModel.setRichPresence(s.discordRpc)
+                            if (s.ramAllocationMb > 0) {
+                                viewModel.setRamAllocation(s.ramAllocationMb)
+                            }
+                        }
+
+                        tempArchive.delete()
+                        res
+                    }
+
+                    VersionsManager.refresh("MigrationImport")
+
+                    migrationStatusTitle = "Backup Import Successful"
+                    migrationStatusMessage = "Restored ${importResult.totalEntriesRestored} items!\n\n" +
+                            "Worlds Restored: ${importResult.restoredWorlds.size}\n" +
+                            "Mods Restored: ${importResult.restoredMods.size}\n" +
+                            "Controls Restored: ${importResult.restoredControls.size}\n" +
+                            "Accounts: ${importResult.accountsRestored} (Microsoft accounts require re-auth)\n" +
+                            "Settings: ${if (importResult.settingsRestored) "Restored" else "Default"}"
+                    showMigrationStatusDialog = true
+                } catch (e: Exception) {
+                    migrationStatusTitle = "Backup Import Failed"
+                    migrationStatusMessage = e.message ?: "Unknown import error occurred."
+                    showMigrationStatusDialog = true
+                } finally {
+                    isImporting = false
+                }
+            }
+        }
+    }
+
     val themeAccentColor = com.modulamobile.ui.theme.LocalModulaColors.current.primary
     val totalRamMb = com.modulamobile.utils.DeviceRamUtils.getTotalRamMb(context)
     val maxRam = com.modulamobile.utils.DeviceRamUtils.getSafeMaxRamMb(totalRamMb).toFloat().coerceAtLeast(1024f)
@@ -95,7 +231,7 @@ fun SettingsScreen(
     val totalRamGbStr = String.format(java.util.Locale.US, "%.1f", totalRamMb / 1024f)
     val uriHandler = LocalUriHandler.current
 
-    Box(modifier = Modifier.fillMaxSize().background(ColorBg0)) {
+    Box(modifier = Modifier.fillMaxSize().background(LocalModulaColors.current.bgBase)) {
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
@@ -172,49 +308,27 @@ fun SettingsScreen(
                         Spacer(modifier = Modifier.height(16.dp))
                         
                         val isPerformanceMode = sustainedPerformance && bigCoreAffinity && !useSurfaceView
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth().background(Color(0xFF1A1A1A), RoundedCornerShape(8.dp)).border(1.dp, Color(0xFF333333), RoundedCornerShape(8.dp)).padding(16.dp)) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Rounded.Bolt, contentDescription = null, tint = themeAccentColor, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("PERFORMANCE MODE", style = ModulaTypography.labelSmall, color = Color.White)
+                        AuroraSurface(selected = isPerformanceMode, modifier = Modifier.fillMaxWidth()) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Rounded.Bolt, contentDescription = null, tint = AuroraCyan, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text("Performance Mode", style = ModulaTypography.titleSmall, color = AuroraTextPrimary)
+                                    }
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text("Reduces UI animation density and optimizes JVM thread priority for minimum lag.", style = ModulaTypography.bodySmall, color = AuroraTextSecondary)
                                 }
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text("REDUCES UI ANIMATION DENSITY AND OPTIMIZES JVM THREAD PRIORITY FOR MINIMUM LAG.", style = ModulaTypography.labelSmall.copy(fontSize = 8.sp, lineHeight = 12.sp), color = TextMuted)
+                                GlassToggle(
+                                    checked = isPerformanceMode,
+                                    onCheckedChange = { viewModel.setPerformanceMode(it) }
+                                )
                             }
-                            GlassToggle(
-                                checked = isPerformanceMode,
-                                onCheckedChange = { viewModel.setPerformanceMode(it) }
-                            )
                         }
                     }
                 }
             }
             
-            // Themes
-            item {
-                GlassCard(variant = GlassVariant.DARK, modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        GlassSectionHeader("INTERFACE THEMES")
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            val themes = listOf("DEFAULT", "ONYX", "VOLCANIC", "NEON", "ARCTIC")
-                            themes.forEach { theme ->
-                                val isSelected = theme == themeSelection
-                                Box(
-                                    modifier = Modifier
-                                        .clickable { viewModel.setThemeSelection(theme) }
-                                        .background(if (isSelected) ModulaGold.copy(alpha = 0.15f) else Color(0xFF15151A), RoundedCornerShape(4.dp))
-                                        .border(1.dp, if (isSelected) ModulaGold else Color(0xFF2A2A35), RoundedCornerShape(4.dp))
-                                        .padding(horizontal = 12.dp, vertical = 8.dp)
-                                ) {
-                                    Text(theme, style = ModulaTypography.labelSmall.copy(fontSize = 9.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium), color = if (isSelected) ModulaGold else TextMuted)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
             // Visual Fidelity
             item {
                 GlassCard(variant = GlassVariant.DARK, modifier = Modifier.fillMaxWidth()) {
@@ -324,10 +438,15 @@ fun SettingsScreen(
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("ðŸŽ¤", fontSize = 16.sp, color = themeAccentColor)
+                                    Icon(
+                                        imageVector = Icons.Rounded.Mic,
+                                        contentDescription = "Microphone",
+                                        tint = themeAccentColor,
+                                        modifier = Modifier.size(20.dp)
+                                    )
                                     Spacer(modifier = Modifier.width(12.dp))
                                     Column {
-                                        Text("FLUX VOICE ENGINE", style = ModulaTypography.labelSmall, color = Color.White)
+                                        Text("MODULA VOICE ENGINE", style = ModulaTypography.labelSmall, color = Color.White)
                                         Text("NATIVE ALTERNATIVE TO SIMPLE VOICE CHAT", style = ModulaTypography.labelSmall.copy(fontSize = 8.sp), color = TextMuted)
                                     }
                                 }
@@ -341,19 +460,40 @@ fun SettingsScreen(
             // Migration Tools
             item {
                 GlassCard(variant = GlassVariant.DARK, modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier.padding(16.dp).fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column {
-                            Text("MIGRATION TOOLS", style = ModulaTypography.labelSmall, color = Color.White)
-                            Text("Import data from other launchers", style = ModulaTypography.labelSmall.copy(fontSize = 8.sp), color = TextMuted)
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("MIGRATION TOOLS", style = ModulaTypography.labelSmall, color = Color.White)
+                                Text("Export and import Modula Mobile backup archives (.modulabackup)", style = ModulaTypography.labelSmall.copy(fontSize = 8.sp), color = TextMuted)
+                            }
+                            if (isExporting || isImporting) {
+                                CircularProgressIndicator(modifier = Modifier.size(20.dp), color = themeAccentColor, strokeWidth = 2.dp)
+                            }
                         }
-                        GlassGhostButton("IMPORT", onClick = { 
-                            importValue = "My Minecraft Launcher"
-                            showImportDialog = true 
-                        })
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                            GlassButton(
+                                text = if (isExporting) "EXPORTING..." else "EXPORT BACKUP",
+                                onClick = {
+                                    val defaultName = "modula_backup_${System.currentTimeMillis()}.modulabackup"
+                                    exportLauncher.launch(defaultName)
+                                },
+                                modifier = Modifier.weight(1f),
+                                enabled = !isExporting && !isImporting
+                            )
+                            GlassGhostButton(
+                                text = if (isImporting) "IMPORTING..." else "IMPORT BACKUP",
+                                onClick = {
+                                    importLauncher.launch(arrayOf("*/*"))
+                                },
+                                modifier = Modifier.weight(1f),
+                                enabled = !isExporting && !isImporting
+                            )
+                        }
                     }
                 }
             }
@@ -558,33 +698,13 @@ fun SettingsScreen(
         )
     }
 
-    if (showImportDialog) {
+    if (showMigrationStatusDialog) {
         AlertDialog(
-            onDismissRequest = { showImportDialog = false },
-            title = { Text("Import Launcher Data", color = Color.White, style = ModulaTypography.titleLarge) },
-            text = {
-                Column {
-                    Text("Enter the name of the launcher you want to import data from:", color = TextMuted, style = ModulaTypography.labelSmall)
-                    Spacer(modifier = Modifier.height(16.dp))
-                    GlassTextField(
-                        value = importValue,
-                        onValueChange = { importValue = it },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            },
+            onDismissRequest = { showMigrationStatusDialog = false },
+            title = { Text(migrationStatusTitle, color = Color.White, style = ModulaTypography.titleLarge) },
+            text = { Text(migrationStatusMessage, color = TextMuted, style = ModulaTypography.labelSmall) },
             confirmButton = {
-                GlassButton("IMPORT", onClick = { 
-                    val intent = android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT).apply {
-                        type = "application/zip"
-                        addCategory(android.content.Intent.CATEGORY_OPENABLE)
-                    }
-                    migrationLauncher.launch(intent)
-                    showImportDialog = false 
-                })
-            },
-            dismissButton = {
-                GlassGhostButton("CANCEL", onClick = { showImportDialog = false })
+                GlassButton("OK", onClick = { showMigrationStatusDialog = false })
             },
             containerColor = Color(0xFF15151A)
         )

@@ -12,6 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -116,7 +117,12 @@ fun GlassButton(
     modifier: Modifier = Modifier,
     variant: GlassVariant = GlassVariant.GOLD,
     enabled: Boolean = true,
-    icon: androidx.compose.ui.graphics.vector.ImageVector? = null
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
+    textStyle: TextStyle = ModulaTypography.labelLarge.copy(
+        fontWeight = FontWeight.Black,
+        letterSpacing = 1.sp
+    )
 ) {
     val isSolid = variant == GlassVariant.GOLD || variant == GlassVariant.SOLID_GOLD
     val isOutline = variant == GlassVariant.OUTLINE_GOLD
@@ -153,7 +159,7 @@ fun GlassButton(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp)
+            modifier = Modifier.padding(contentPadding)
         ) {
             if (icon != null) {
                 Icon(
@@ -166,10 +172,7 @@ fun GlassButton(
             }
             Text(
                 text = text,
-                style = ModulaTypography.labelLarge.copy(
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = 1.sp
-                ),
+                style = textStyle,
                 color = if (enabled) contentColor else contentColor.copy(alpha = 0.60f)
             )
         }

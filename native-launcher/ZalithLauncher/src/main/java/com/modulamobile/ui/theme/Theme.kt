@@ -15,29 +15,29 @@ import com.modulamobile.ui.settings.SettingsViewModel
 
 @Composable
 fun getDynamicColorScheme(themeName: String = "DEFAULT") = darkColorScheme(
-    primary                 = ModulaGold,
-    onPrimary               = ModulaTextOnGold,
-    primaryContainer        = ModulaSurfaceFloating,
-    onPrimaryContainer      = ModulaGold,
-    secondary               = ModulaGold,
-    onSecondary             = ModulaTextOnGold,
-    secondaryContainer      = ModulaSurfaceElevated,
-    onSecondaryContainer    = ModulaTextPrimary,
-    tertiary                = ModulaGoldHover,
-    onTertiary              = ModulaTextOnGold,
-    background              = ModulaBackground,
-    onBackground            = ModulaTextPrimary,
-    surface                 = ModulaSurface,
-    onSurface               = ModulaTextPrimary,
-    surfaceVariant          = ModulaSurfaceVariant,
-    onSurfaceVariant        = ModulaTextSecondary,
-    surfaceContainer        = ModulaSurfaceElevated,
-    surfaceContainerHigh    = ModulaSurfaceFloating,
-    surfaceContainerHighest = ModulaSurfaceHighest,
-    outline                 = ModulaGoldGlow20,
-    outlineVariant          = ModulaGoldGlow10,
-    error                   = ModulaError,
-    onError                 = ModulaTextPrimary
+    primary                 = AuroraIndigo,
+    onPrimary               = AuroraTextPrimary,
+    primaryContainer        = AuroraBg3,
+    onPrimaryContainer      = AuroraCyan,
+    secondary               = AuroraViolet,
+    onSecondary             = AuroraTextPrimary,
+    secondaryContainer      = AuroraBg2,
+    onSecondaryContainer    = AuroraTextPrimary,
+    tertiary                = AuroraCyan,
+    onTertiary              = AuroraTextOnAccent,
+    background              = AuroraBg0,
+    onBackground            = AuroraTextPrimary,
+    surface                 = AuroraBg1,
+    onSurface               = AuroraTextPrimary,
+    surfaceVariant          = AuroraBg2,
+    onSurfaceVariant        = AuroraTextSecondary,
+    surfaceContainer        = AuroraBg2,
+    surfaceContainerHigh    = AuroraBg3,
+    surfaceContainerHighest = AuroraBg4,
+    outline                 = AuroraBorderSubtle,
+    outlineVariant          = AuroraBorderActive,
+    error                   = AuroraError,
+    onError                 = AuroraTextPrimary
 )
 
 @Composable
@@ -47,7 +47,7 @@ fun ModulaTheme(
 ) {
     val themeSelection by viewModel.themeSelection.collectAsState()
     val colorScheme = getDynamicColorScheme(themeSelection)
-    
+
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {

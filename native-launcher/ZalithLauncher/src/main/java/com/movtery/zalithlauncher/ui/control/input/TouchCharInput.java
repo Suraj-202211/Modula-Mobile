@@ -4,6 +4,7 @@ import static android.content.Context.INPUT_METHOD_SERVICE;
 
 import android.content.Context;
 import android.util.AttributeSet;
+import android.view.KeyEvent;
 import android.view.inputmethod.InputMethodManager;
 
 import androidx.annotation.NonNull;
@@ -34,7 +35,32 @@ public class TouchCharInput extends androidx.appcompat.widget.AppCompatEditText 
         InputMethodManager imm = (InputMethodManager) getContext().getSystemService(INPUT_METHOD_SERVICE);
         enable();
         imm.showSoftInput(this, InputMethodManager.SHOW_IMPLICIT);
+        if (imm != null) {
+            imm.showSoftInput(this, InputMethodManager.SHOW_IMPLICIT);
+        }
         clear();
+    }
+
+    public void hideKeyboard() {
+        InputMethodManager imm = (InputMethodManager) getContext().getSystemService(INPUT_METHOD_SERVICE);
+        if (imm != null) {
+            imm.hideSoftInputFromWindow(getWindowToken(), 0);
+        }
+        clearFocus();
+    }
+
+    @Override
+    public boolean onKeyPreIme(int keyCode, KeyEvent event) {
+        if (keyCode == KeyEvent.KEYCODE_BACK) {
+            if (event.getAction() == KeyEvent.ACTION_UP) {
+                hideKeyboard();
+                if (mListener != null) {
+                    mListener.onClose();
+                }
+            }
+            return true;
+        }
+        return super.onKeyPreIme(keyCode, event);
     }
 
     /**
@@ -64,8 +90,10 @@ public class TouchCharInput extends androidx.appcompat.widget.AppCompatEditText 
         setOnEditorActionListener((textView, i, keyEvent) -> {
             InputMethodManager imm = (InputMethodManager) getContext().getSystemService(INPUT_METHOD_SERVICE);
             imm.hideSoftInputFromWindow(getWindowToken(), 0);
+            hideKeyboard();
             if (mListener != null) {
                 mListener.onEnter();
+                mListener.onClose();
             }
             clear();
             return false;

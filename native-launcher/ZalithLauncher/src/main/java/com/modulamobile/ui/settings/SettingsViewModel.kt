@@ -60,7 +60,14 @@ class SettingsViewModel @Inject constructor(
         _renderer.value = value
     }
 
+    val performanceMode: StateFlow<Boolean> = repository.performanceMode
+        .stateIn(viewModelScope, SharingStarted.Eagerly, AllSettings.sustainedPerformance.state)
+
+    private var performanceModeJob: kotlinx.coroutines.Job? = null
+
     fun setPerformanceMode(enabled: Boolean) {
+        performanceModeJob?.cancel()
+        performanceModeJob = viewModelScope.launch { repository.setPerformanceMode(enabled) }
         AllSettings.sustainedPerformance.save(enabled)
         AllSettings.bigCoreAffinity.save(enabled)
         AllSettings.useSurfaceView.save(!enabled)

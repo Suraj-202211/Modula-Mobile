@@ -18,6 +18,14 @@
 
 package com.movtery.zalithlauncher.ui.screens.content.versions
 
+import androidx.compose.foundation.background
+import androidx.compose.material3.CheckboxDefaults
+import com.modulamobile.ui.theme.AuroraBg0
+import com.modulamobile.ui.theme.AuroraBg2
+import com.modulamobile.ui.theme.AuroraIndigo
+import com.modulamobile.ui.theme.AuroraTextPrimary
+import com.modulamobile.ui.theme.AuroraTextSecondary
+
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
@@ -555,6 +563,7 @@ fun ModsManagerScreen(
         VersionFolders.MOD.getDir(version.getGameDir())
     }
 
+    Box(modifier = Modifier.fillMaxSize().background(AuroraBg0)) {
     BaseScreen(
         levels1 = listOf(
             Pair(NestedNavKey.VersionSettings::class.java, mainScreenKey)
@@ -757,6 +766,7 @@ fun ModsManagerScreen(
                 }
             }
         }
+    }
     }
 }
 
@@ -1128,7 +1138,7 @@ private fun ModItemLayout(
             ),
         onClick = onClick,
         shape = shape,
-        color = itemColor,
+        color = AuroraBg2,
         contentColor = itemContentColor,
     ) {
         Row(
@@ -1258,7 +1268,12 @@ private fun ModItemLayout(
                     onCheckedChange = { checked ->
                         if (checked) onEnable()
                         else onDisable()
-                    }
+                    },
+                    colors = CheckboxDefaults.colors(
+                        checkedColor = AuroraIndigo,
+                        uncheckedColor = AuroraTextSecondary,
+                        checkmarkColor = AuroraTextPrimary
+                    )
                 )
 
                 //详细信息展示

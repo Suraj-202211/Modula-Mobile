@@ -32,6 +32,7 @@ import android.view.SurfaceView
 import android.view.TextureView
 import android.view.TextureView.SurfaceTextureListener
 import android.view.WindowManager
+import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
@@ -61,6 +62,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.jakewharton.processphoenix.ProcessPhoenix
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.bridge.CURSOR_DISABLED
+import com.movtery.zalithlauncher.bridge.CURSOR_ENABLED
+import com.movtery.zalithlauncher.bridge.CursorShape
 import com.movtery.zalithlauncher.bridge.LoggerBridge
 import com.movtery.zalithlauncher.bridge.ZLBridge
 import com.movtery.zalithlauncher.bridge.ZLBridgeStates
@@ -312,6 +315,12 @@ class VMViewModel : ViewModel() {
 class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener, SurfaceHolder.Callback {
     private val errorViewModel: ErrorViewModel by viewModels()
 
+    fun hideSoftKeyboard() {
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+        val v = currentFocus ?: window.decorView
+        imm?.hideSoftInputFromWindow(v.windowToken, 0)
+    }
+
     private val eventViewModel: EventViewModel by viewModels()
     /**
      * 手柄状态存储 ViewModel
@@ -427,6 +436,11 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener, SurfaceHolde
                     }
                     is EventViewModel.Event.Game.SwitchIme -> {
                         vmViewModel.textInputMode = event.mode ?: vmViewModel.textInputMode.switch()
+                        val newMode = event.mode ?: vmViewModel.textInputMode.switch()
+                        vmViewModel.textInputMode = newMode
+                        if (newMode == TextInputMode.DISABLE) {
+                            hideSoftKeyboard()
+                        }
                     }
                     is EventViewModel.Event.Game.KeyHandle -> {
                         vmViewModel.keyHandle = event.handle
@@ -441,6 +455,7 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener, SurfaceHolde
                 if (vmViewModel.textInputMode == TextInputMode.ENABLE) {
                     //那应该是想退出输入框了
                     vmViewModel.disableInputMode()
+                    hideSoftKeyboard()
                     return
                 }
                 if (!vmViewModel.keyHandle) return
@@ -487,6 +502,24 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener, SurfaceHolde
                     val cursorMode by ZLBridgeStates.cursorMode.collectAsStateWithLifecycle()
                     LaunchedEffect(cursorMode) {
                         if (cursorMode == CURSOR_DISABLED) vmViewModel.disableInputMode()
+                    }
+
+                    val cursorShape by ZLBridgeStates.cursorShape.collectAsStateWithLifecycle()
+                    val imeFocusKey by ZLBridgeStates.imeFocusKey.collectAsStateWithLifecycle()
+
+                    // 当 Minecraft 文本框获得焦点时（发出 IBeam 指针形状），自动唤起软键盘
+                    LaunchedEffect(imeFocusKey) {
+                        if (imeFocusKey > 0L && cursorMode == CURSOR_ENABLED) {
+                            vmViewModel.textInputMode = TextInputMode.ENABLE
+                        }
+                    }
+
+                    // 当文本框失去焦点时（指针形状恢复为非 IBeam），自动隐藏软键盘
+                    LaunchedEffect(cursorShape) {
+                        if (cursorShape != CursorShape.IBeam && vmViewModel.textInputMode == TextInputMode.ENABLE) {
+                            vmViewModel.disableInputMode()
+                            hideSoftKeyboard()
+                        }
                     }
 
                     val operation by vmViewModel.openFolderOperation.collectAsStateWithLifecycle()

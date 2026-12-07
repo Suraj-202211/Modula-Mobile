@@ -37,6 +37,8 @@ fun FluxParticles(modifier: Modifier = Modifier) {
         return // No particles if density is ~0
     }
 
+    // LiteFlow: particle backgrounds are disabled to eliminate idle Canvas redraws
+    return
     val lifecycleOwner = LocalLifecycleOwner.current
     var isVisible by remember { mutableStateOf(true) }
 

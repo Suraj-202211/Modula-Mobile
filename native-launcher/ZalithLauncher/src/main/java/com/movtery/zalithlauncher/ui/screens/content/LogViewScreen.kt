@@ -18,6 +18,11 @@
 
 package com.movtery.zalithlauncher.ui.screens.content
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import com.modulamobile.ui.theme.AuroraBg0
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -83,6 +88,7 @@ fun LogViewScreen(
     ) { isVisible ->
         AnimatedVisibility(
             visible = isVisible,
+            modifier = Modifier.fillMaxSize().background(AuroraBg0),
             enter = fadeIn(),
             exit = fadeOut()
         ) {

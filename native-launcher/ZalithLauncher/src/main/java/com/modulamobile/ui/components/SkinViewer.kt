@@ -1,5 +1,8 @@
 package com.modulamobile.ui.components
 
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.ui.graphics.graphicsLayer
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -24,6 +27,7 @@ import com.movtery.zalithlauncher.setting.AllSettings
 fun SkinViewer(
     username: String,
     uuid: String? = null,
+    animation: String = "standing",
     modifier: Modifier = Modifier
 ) {
     val customSkinUrl = AllSettings.customSkinUrl.state
@@ -36,6 +40,54 @@ fun SkinViewer(
     
     val imageUrl = "https://mc-heads.net/body/${uuid ?: username}/280"
 
+    val performanceMode = com.modulamobile.ui.state.LocalPerformanceMode.current
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    var isResumed by remember { mutableStateOf(true) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_RESUME -> isResumed = true
+                androidx.lifecycle.Lifecycle.Event.ON_PAUSE,
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> isResumed = false
+                else -> {}
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val shouldAnimate = !performanceMode && animation != "standing" && isResumed
+
+    val animBob = if (shouldAnimate) {
+        val infiniteTransition = androidx.compose.animation.core.rememberInfiniteTransition(label = "skinAnim")
+        val value by infiniteTransition.animateFloat(
+            initialValue = -1f,
+            targetValue = 1f,
+            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                animation = androidx.compose.animation.core.tween(
+                    durationMillis = if (animation == "running") 260 else 520,
+                    easing = androidx.compose.animation.core.FastOutSlowInEasing
+                ),
+                repeatMode = androidx.compose.animation.core.RepeatMode.Reverse
+            ),
+            label = "skinBob"
+        )
+        value
+    } else {
+        0f
+    }
+    val bobDp = when {
+        !shouldAnimate -> 0f
+        animation == "running" -> animBob * 12f
+        animation == "walking" -> animBob * 6f
+        else -> 0f
+    }
+    val tiltDeg = when {
+        !shouldAnimate -> 0f
+        animation == "running" -> animBob * 6f
+        animation == "walking" -> animBob * 3f
+        else -> 0f
+    }
+
     Box(
         modifier = modifier
             .background(Color(0xFF0C0C16))
@@ -45,10 +97,64 @@ fun SkinViewer(
         SubcomposeAsyncImage(
             model = imageUrl,
             contentDescription = "3D Skin Projection",
-            modifier = Modifier.fillMaxSize().padding(8.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(8.dp)
+                .graphicsLayer {
+                    translationY = bobDp
+                    rotationZ = tiltDeg
+                },
             contentScale = ContentScale.Fit,
             loading = {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                val performanceMode = com.modulamobile.ui.state.LocalPerformanceMode.current
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    var isResumed by remember { mutableStateOf(true) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_RESUME -> isResumed = true
+                androidx.lifecycle.Lifecycle.Event.ON_PAUSE,
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> isResumed = false
+                else -> {}
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val shouldAnimate = !performanceMode && animation != "standing" && isResumed
+
+    val animBob = if (shouldAnimate) {
+        val infiniteTransition = androidx.compose.animation.core.rememberInfiniteTransition(label = "skinAnim")
+        val value by infiniteTransition.animateFloat(
+            initialValue = -1f,
+            targetValue = 1f,
+            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                animation = androidx.compose.animation.core.tween(
+                    durationMillis = if (animation == "running") 260 else 520,
+                    easing = androidx.compose.animation.core.FastOutSlowInEasing
+                ),
+                repeatMode = androidx.compose.animation.core.RepeatMode.Reverse
+            ),
+            label = "skinBob"
+        )
+        value
+    } else {
+        0f
+    }
+    val bobDp = when {
+        !shouldAnimate -> 0f
+        animation == "running" -> animBob * 12f
+        animation == "walking" -> animBob * 6f
+        else -> 0f
+    }
+    val tiltDeg = when {
+        !shouldAnimate -> 0f
+        animation == "running" -> animBob * 6f
+        animation == "walking" -> animBob * 3f
+        else -> 0f
+    }
+
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(
                         color = Color(0xFFFFD700),
                         strokeWidth = 2.dp,

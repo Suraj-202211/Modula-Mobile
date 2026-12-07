@@ -18,6 +18,12 @@
 
 package com.movtery.zalithlauncher.ui.screens.content.versions
 
+import androidx.compose.foundation.background
+import com.modulamobile.ui.components.AuroraConfirmDialog
+import com.modulamobile.ui.theme.AuroraBg0
+import com.modulamobile.ui.theme.AuroraBg2
+import com.modulamobile.ui.theme.AuroraTextPrimary
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
@@ -292,6 +298,7 @@ fun ResourcePackManageScreen(
         VersionFolders.RESOURCE_PACK.getDir(version.getGameDir())
     }
 
+    Box(modifier = Modifier.fillMaxSize().background(AuroraBg0)) {
     BaseScreen(
         levels1 = listOf(
             Pair(NestedNavKey.VersionSettings::class.java, mainScreenKey)
@@ -411,6 +418,7 @@ fun ResourcePackManageScreen(
                 }
             }
         }
+    }
     }
 }
 
@@ -678,8 +686,8 @@ private fun ResourcePackItemLayout(
             ),
         onClick = onClick,
         shape = shape,
-        color = itemColor,
-        contentColor = itemContentColor,
+        color = AuroraBg2,
+        contentColor = AuroraTextPrimary,
     ) {
         Row(
             modifier = Modifier.padding(all = 8.dp),
@@ -868,9 +876,11 @@ private fun ResourcePackOperation(
         }
         is ResourcePackOperation.DeletePack -> {
             val packInfo = resourcePackOperation.packInfo
-            SimpleAlertDialog(
+            AuroraConfirmDialog(
                 title = stringResource(R.string.generic_warning),
-                text = stringResource(R.string.resource_pack_manage_delete_warning, packInfo.file.name),
+                message = stringResource(R.string.resource_pack_manage_delete_warning, packInfo.file.name),
+                confirmText = stringResource(R.string.generic_confirm),
+                isDestructive = true,
                 onDismiss = {
                     updateOperation(ResourcePackOperation.None)
                 },

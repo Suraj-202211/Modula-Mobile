@@ -18,15 +18,19 @@
 
 package com.movtery.zalithlauncher.ui.control.input
 
+import android.graphics.Rect
+import android.view.ViewTreeObserver
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalView
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -41,5 +45,25 @@ fun OnKeyboardClosed(
             onClosed()
         }
         lastImeVisible = imeVisible
+    }
+
+    val view = LocalView.current
+    DisposableEffect(view) {
+        var wasKeyboardOpen = false
+        val listener = ViewTreeObserver.OnGlobalLayoutListener {
+            val r = Rect()
+            view.getWindowVisibleDisplayFrame(r)
+            val screenHeight = view.rootView.height
+            val keypadHeight = screenHeight - r.bottom
+            val isKeyboardOpen = keypadHeight > screenHeight * 0.15
+            if (wasKeyboardOpen && !isKeyboardOpen) {
+                onClosed()
+            }
+            wasKeyboardOpen = isKeyboardOpen
+        }
+        view.viewTreeObserver.addOnGlobalLayoutListener(listener)
+        onDispose {
+            view.viewTreeObserver.removeOnGlobalLayoutListener(listener)
+        }
     }
 }

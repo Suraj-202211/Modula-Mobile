@@ -18,8 +18,10 @@
 
 package com.movtery.zalithlauncher.ui.screens.content.download
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import com.modulamobile.ui.theme.AuroraBg0
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -108,7 +110,7 @@ fun DownloadSavesScreen(
     if (backStack.isNotEmpty()) {
         NavDisplay(
             backStack = backStack,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().background(AuroraBg0),
             onBack = {
                 onBack(backStack)
             },

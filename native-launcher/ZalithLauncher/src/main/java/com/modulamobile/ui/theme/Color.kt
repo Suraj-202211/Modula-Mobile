@@ -1,81 +1,110 @@
 package com.modulamobile.ui.theme
 
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
 // =========================================================================
-// 1. Centralized Semantic Colour Tokens
-// Modula Mobile Global Golden Accent Architecture (#FFD700)
+// 1. Cosmic Fusion Aurora — Semantic Color Tokens (UX-03 / UX-06.2)
 // =========================================================================
 
-// Primary Golden Accent (HEX: #FFD700, RGB: 255, 215, 0)
-val ModulaGold             = Color(0xFFFFD700)
-val ModulaGoldHover        = Color(0xFFFFE033) // Light gold for interactive hover / press
-val ModulaGoldGlow05       = Color(0x0DFFD700) // 5% alpha subtle glow
-val ModulaGoldGlow10       = Color(0x1AFFD700) // 10% alpha selection indicator
-val ModulaGoldGlow20       = Color(0x33FFD700) // 20% alpha card border
-val ModulaGoldGlow40       = Color(0x66FFD700) // 40% alpha active border
-val ModulaGoldGlow60       = Color(0x99FFD700) // 60% alpha prominent border
-val ModulaGoldGlow80       = Color(0xCCFFD700) // 80% alpha intense highlight
+// Layered Deep Obsidian Surfaces
+val AuroraBg0 = Color(0xFF090A12) // Base canvas
+val AuroraBg1 = Color(0xFF10121E) // Bottom nav, recessed containers
+val AuroraBg2 = Color(0xFF171A2B) // Standard cards & settings groups
+val AuroraBg3 = Color(0xFF1F2338) // Elevated cards, active chips, pressed states
+val AuroraBg4 = Color(0xFF272C45) // Modal sheets, dialogs, menus
 
-// Background & Surface Depth Layers (Near-Black & Dark Charcoal Surfaces)
-val ModulaBackground       = Color(0xFF04040A) // Base canvas (near-black)
-val ModulaSurface          = Color(0xFF080810) // Primary surface / dark charcoal
-val ModulaSurfaceVariant   = Color(0xFF0C0C16) // Card and container surfaces
-val ModulaSurfaceElevated  = Color(0xFF10101C) // Elevated cards, menus, headers
-val ModulaSurfaceFloating  = Color(0xFF161626) // Floating dialogs & sheets
-val ModulaSurfaceHighest   = Color(0xFF1C1C30) // Tooltips & top-level overlays
+// Hairline Borders
+val AuroraBorderSubtle = Color(0x14FFFFFF) // 8% white
+val AuroraBorderActive = Color(0x666366F1) // 40% AuroraIndigo
 
-// Typography Hierarchy (White / Grey / Gold Contrast)
-val ModulaTextPrimary      = Color(0xFFFFFFFF) // Main text: clean crisp white
-val ModulaTextSecondary    = Color(0xFFAAAAAA) // Secondary text: muted light grey
-val ModulaTextMuted        = Color(0xFF6E6E88) // Tertiary / placeholder text
-val ModulaTextGold         = ModulaGold        // Highlight text in gold
-val ModulaTextOnGold       = Color(0xFF060609) // High-contrast text on golden elements
+// Controlled Aurora Accents
+val AuroraIndigo = Color(0xFF6366F1) // Primary brand accent, active nav indicator
+val AuroraViolet = Color(0xFF8B5CF6) // Secondary accent, loader badges
+val AuroraCyan   = Color(0xFF22D3EE) // Highlight CTA (PLAY), progress bar fill
 
-// Functional Status Colours (Strictly Preserved - NOT Yellow)
-val ModulaSuccess          = Color(0xFF22C55E) // Semantic success / active / verified
-val ModulaWarning          = Color(0xFFF59E0B) // Semantic warning
-val ModulaError            = Color(0xFFEF4444) // Semantic error / destructive
-val ModulaInfo             = Color(0xFF3B82F6) // Semantic informational
+// Restrained Hero Gradient (Home Play Card & Onboarding Header only)
+val AuroraHeroGradient = Brush.linearGradient(
+    colors = listOf(
+        Color(0xFF1E1B4B),
+        Color(0xFF171A2B),
+        Color(0xFF0F172A)
+    )
+)
 
-// =========================================================================
-// 2. Compatibility Aliases for Modula Mobile & Zalith UI Components
-// =========================================================================
-
-// Deep Void Background Layers
-val ColorBg0 = ModulaBackground
-val ColorBg1 = ModulaSurface
-val ColorBg2 = ModulaSurfaceVariant
-val ColorBg3 = ModulaSurfaceElevated
-val ColorBg4 = ModulaSurfaceFloating
-val ColorBg5 = ModulaSurfaceHighest
-
-// Golden Primary Palette
-val FluxGold   = ModulaGold
-val FluxAmber  = ModulaGold
-val FluxCopper = ModulaGold
-val FluxPale   = ModulaGoldHover
-val FluxDim    = Color(0xFFCCA800)
-
-// Legacy Aliases
-val GoldBright = ModulaGold
-val GoldMid    = ModulaGold
-val GoldDeep   = ModulaGold
-val GoldGlow10 = ModulaGoldGlow10
-val GoldGlow20 = ModulaGoldGlow20
-val GoldGlow40 = ModulaGoldGlow40
-val GoldGlow60 = ModulaGoldGlow60
-
-// Typography Palette
-val TextHero      = ModulaTextPrimary
-val TextPrimary   = ModulaTextPrimary
-val TextSecondary = ModulaTextSecondary
-val TextMuted     = ModulaTextMuted
-val TextGold      = ModulaGold
-val TextOnGold    = ModulaTextOnGold
+// Explicit Text Hierarchy (WCAG AA on AuroraBg0..AuroraBg4)
+val AuroraTextPrimary   = Color(0xFFF8FAFC)
+val AuroraTextSecondary = Color(0xFFCBD5E1)
+val AuroraTextMuted     = Color(0xFF94A3B8)
+val AuroraTextDisabled  = Color(0xFF64748B)
+val AuroraTextOnAccent  = Color(0xFF060812)
 
 // Functional Status Colors
-val ColorSuccess = ModulaSuccess
-val ColorWarning = ModulaWarning
-val ColorError   = ModulaError
-val ColorInfo    = ModulaInfo
+val AuroraSuccess = Color(0xFF22C55E)
+val AuroraWarning = Color(0xFFF59E0B)
+val AuroraError   = Color(0xFFEF4444)
+val AuroraInfo    = Color(0xFF38BDF8)
+
+// =========================================================================
+// 2. Compatibility Aliases for Existing Modula & Zalith Components
+// =========================================================================
+
+val ModulaGold        = AuroraIndigo
+val ModulaGoldHover   = AuroraCyan
+val ModulaGoldGlow05  = Color(0x0D6366F1)
+val ModulaGoldGlow10  = Color(0x1A6366F1)
+val ModulaGoldGlow20  = Color(0x336366F1)
+val ModulaGoldGlow40  = AuroraBorderActive
+val ModulaGoldGlow60  = Color(0x996366F1)
+val ModulaGoldGlow80  = Color(0xCC6366F1)
+
+val ModulaBackground      = AuroraBg0
+val ModulaSurface         = AuroraBg1
+val ModulaSurfaceVariant  = AuroraBg2
+val ModulaSurfaceElevated = AuroraBg3
+val ModulaSurfaceFloating = AuroraBg4
+val ModulaSurfaceHighest  = AuroraBg4
+
+val ModulaTextPrimary   = AuroraTextPrimary
+val ModulaTextSecondary = AuroraTextSecondary
+val ModulaTextMuted     = AuroraTextMuted
+val ModulaTextGold      = AuroraCyan
+val ModulaTextOnGold    = AuroraTextOnAccent
+
+val ModulaSuccess = AuroraSuccess
+val ModulaWarning = AuroraWarning
+val ModulaError   = AuroraError
+val ModulaInfo    = AuroraInfo
+
+val ColorBg0 = AuroraBg0
+val ColorBg1 = AuroraBg1
+val ColorBg2 = AuroraBg2
+val ColorBg3 = AuroraBg3
+val ColorBg4 = AuroraBg4
+val ColorBg5 = AuroraBg4
+
+val FluxGold   = AuroraIndigo
+val FluxAmber  = AuroraViolet
+val FluxCopper = AuroraCyan
+val FluxPale   = AuroraCyan
+val FluxDim    = Color(0xFF4F46E5)
+
+val GoldBright = AuroraCyan
+val GoldMid    = AuroraIndigo
+val GoldDeep   = AuroraViolet
+val GoldGlow10 = ModulaGoldGlow10
+val GoldGlow20 = ModulaGoldGlow20
+val GoldGlow40 = AuroraBorderActive
+val GoldGlow60 = ModulaGoldGlow60
+
+val TextHero      = AuroraTextPrimary
+val TextPrimary   = AuroraTextPrimary
+val TextSecondary = AuroraTextSecondary
+val TextMuted     = AuroraTextMuted
+val TextGold      = AuroraCyan
+val TextOnGold    = AuroraTextOnAccent
+
+val ColorSuccess = AuroraSuccess
+val ColorWarning = AuroraWarning
+val ColorError   = AuroraError
+val ColorInfo    = AuroraInfo

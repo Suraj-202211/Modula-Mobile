@@ -43,12 +43,19 @@ object ZLBridgeStates {
     /** 状态：指针形状 */
     val cursorShape = _cursorShape.asStateFlow()
 
+    private val _imeFocusKey = MutableStateFlow(0L)
+    /** 状态：IME 焦点触发递增键，用于保证重复点击同一输入框时能重新唤起键盘 */
+    val imeFocusKey = _imeFocusKey.asStateFlow()
+
     /**
      * 变更指针形状
      */
     @JvmStatic
     fun changeCursorShape(shape: CursorShape) {
         _cursorShape.update { shape }
+        if (shape == CursorShape.IBeam) {
+            _imeFocusKey.update { it + 1 }
+        }
     }
 
     @JvmStatic

@@ -7,38 +7,31 @@ import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
-import com.movtery.zalithlauncher.ui.theme.*
-import com.modulamobile.ui.theme.ModulaGold
-import com.modulamobile.ui.theme.ModulaBackground
-import com.modulamobile.ui.theme.ModulaTextMuted
+import com.modulamobile.ui.theme.*
 
 sealed class ModulaScreen(val route: String, val title: String, val icon: ImageVector) {
     object Home : ModulaScreen("home", "Home", Icons.Rounded.Home)
-    object Versions : ModulaScreen("versions", "Versions", Icons.Rounded.Inventory)
-    object Mods : ModulaScreen("mods", "Mods", Icons.Rounded.Extension)
-    object Modpacks : ModulaScreen("modpacks", "Modpacks", Icons.Rounded.ViewModule)
-    object Settings : ModulaScreen("settings", "Settings", Icons.Rounded.Settings)
-    object Profile : ModulaScreen("profile", "Profile", Icons.Rounded.Person)
+    object Versions : ModulaScreen("versions", "Versions", Icons.Rounded.Inventory2)
+    object Library : ModulaScreen("library", "Library", Icons.Rounded.Extension)
+    object More : ModulaScreen("more", "More", Icons.Rounded.Menu)
 }
 
 val bottomNavItems = listOf(
     ModulaScreen.Home,
     ModulaScreen.Versions,
-    ModulaScreen.Mods,
-    ModulaScreen.Modpacks,
-    ModulaScreen.Settings,
-    ModulaScreen.Profile
+    ModulaScreen.Library,
+    ModulaScreen.More
 )
 
 @Composable
@@ -47,67 +40,63 @@ fun ModulaBottomNavigation(navController: NavHostController) {
     val currentDestination = navBackStackEntry?.destination
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        // Top golden glow accent line
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(1.dp)
-                .background(
-                    brush = Brush.horizontalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            ModulaGold.copy(alpha = 0.40f),
-                            ModulaGold.copy(alpha = 0.80f),
-                            ModulaGold.copy(alpha = 0.40f),
-                            Color.Transparent
-                        )
-                    )
-                )
+                .background(AuroraBorderSubtle)
         )
 
         NavigationBar(
-            containerColor = ModulaBackground.copy(alpha = 0.95f),
+            containerColor = AuroraBg1,
             tonalElevation = 0.dp,
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .height(80.dp)
-                .padding(horizontal = 4.dp)
+                .height(68.dp)
         ) {
             bottomNavItems.forEach { screen ->
-                val selected = currentDestination?.hierarchy?.any { it.route == screen.route } == true
+                val selected = currentDestination?.hierarchy?.any { dest ->
+                    val r = dest.route ?: return@any false
+                    when (screen) {
+                        ModulaScreen.Home -> r == "home"
+                        ModulaScreen.Versions -> r == "versions"
+                        ModulaScreen.Library -> r == "library" || r.startsWith("library/") || r == "mods" || r == "modpacks"
+                        ModulaScreen.More -> r == "more" || r.startsWith("more/") || r == "profile" || r == "settings"
+                    }
+                } == true
 
                 NavigationBarItem(
                     icon = {
                         Box(
-                            modifier = Modifier.size(44.dp),
-                            contentAlignment = androidx.compose.ui.Alignment.Center
+                            modifier = Modifier.size(48.dp),
+                            contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = screen.icon,
                                 contentDescription = screen.title,
-                                modifier = Modifier.size(if (selected) 26.dp else 22.dp)
+                                modifier = Modifier.size(24.dp)
                             )
                         }
                     },
                     label = {
                         Text(
-                            text = screen.title.uppercase(),
-                            color = if (selected) ModulaGold else ModulaTextMuted,
-                            style = LabelSM.copy(
-                                fontSize = 9.sp,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                letterSpacing = 1.sp
-                            )
+                            text = screen.title,
+                            style = ModulaTypography.labelSmall.copy(
+                                fontSize = 12.sp,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     },
                     selected = selected,
                     colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor   = ModulaGold,
-                        unselectedIconColor = ModulaTextMuted,
-                        selectedTextColor   = ModulaGold,
-                        unselectedTextColor = ModulaTextMuted,
-                        indicatorColor      = ModulaGold.copy(alpha = 0.16f)
+                        selectedIconColor = AuroraCyan,
+                        unselectedIconColor = AuroraTextMuted,
+                        selectedTextColor = AuroraTextPrimary,
+                        unselectedTextColor = AuroraTextMuted,
+                        indicatorColor = AuroraIndigo.copy(alpha = 0.20f)
                     ),
                     onClick = {
                         navController.navigate(screen.route) {

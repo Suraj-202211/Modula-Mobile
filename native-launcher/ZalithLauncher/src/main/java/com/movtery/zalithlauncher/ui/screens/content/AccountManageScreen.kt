@@ -18,6 +18,9 @@
 
 package com.movtery.zalithlauncher.ui.screens.content
 
+import androidx.compose.foundation.background
+import com.modulamobile.ui.theme.AuroraBg0
+
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.layout.Box
@@ -206,13 +209,15 @@ fun AccountManageScreen(
         screenKey = key,
         currentKey = backStackViewModel.mainScreen.currentKey
     ) { isVisible ->
-        AccountManageContent(
-            isVisible = isVisible,
-            loginUiState = loginUiState,
-            profileUiState = profileUiState,
-            operationUiState = operationUiState,
-            actions = actions
-        )
+        Box(modifier = Modifier.fillMaxSize().background(AuroraBg0)) {
+            AccountManageContent(
+                isVisible = isVisible,
+                loginUiState = loginUiState,
+                profileUiState = profileUiState,
+                operationUiState = operationUiState,
+                actions = actions
+            )
+        }
     }
 }
 

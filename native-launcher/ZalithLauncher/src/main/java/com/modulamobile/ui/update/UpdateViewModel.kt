@@ -268,6 +268,18 @@ class UpdateViewModel @Inject constructor(
             return
         }
         viewModelScope.launch {
+            val gateDecision = com.modulamobile.security.ApkInstallGate.verifyBeforeInstall(
+                context = context,
+                apkFile = apkFile,
+                expectedVersionCode = targetVersionCode
+            )
+            if (gateDecision is com.modulamobile.security.TrustDecision.Rejected) {
+                Log.e("OTA-INSTALL", "[OTA-INSTALL] Pre-install trust gate rejected APK: ${gateDecision.reason} - ${gateDecision.details}")
+                _state.value = UpdateState.Failed(null, "Update rejected: ${gateDecision.details}")
+                apkFile.delete()
+                return@launch
+            }
+
             dataStore.edit { it[targetVersionKey] = targetVersionCode }
             installer.install(apkFile, targetVersionCode, targetVersionName)
         }

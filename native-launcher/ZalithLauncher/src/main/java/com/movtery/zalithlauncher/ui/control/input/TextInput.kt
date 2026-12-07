@@ -65,6 +65,9 @@ fun HidableInputLayout(
                 inputType = InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or
                         InputType.TYPE_TEXT_VARIATION_FILTER or
                         InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                inputType = InputType.TYPE_CLASS_TEXT or
+                        InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or
+                        InputType.TYPE_TEXT_VARIATION_FILTER
 
                 setEms(10)
 
@@ -87,6 +90,9 @@ fun HidableInputLayout(
                                 onEnter()
                                 onClose()
                             }
+                            override fun onClose() {
+                                onClose()
+                            }
                         }
                     )
                 }
@@ -103,6 +109,7 @@ fun HidableInputLayout(
 
     DisposableEffect(Unit) {
         onDispose {
+            view?.hideKeyboard()
             keyboardController?.hide()
             view = null
         }

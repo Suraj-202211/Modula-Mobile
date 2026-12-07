@@ -18,6 +18,10 @@
 
 package com.movtery.zalithlauncher.ui.screens.content.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import com.modulamobile.ui.theme.AuroraBg0
+
 import android.app.Activity
 import android.content.Context
 import android.net.Uri
@@ -104,7 +108,8 @@ fun JavaManageScreen(
         Triple(key, mainScreenKey, false),
         Triple(NormalNavKey.Settings.JavaManager, settingsScreenKey, false)
     ) { isVisible ->
-        val yOffset by swapAnimateDpAsState(
+        Box(modifier = Modifier.fillMaxSize().background(AuroraBg0)) {
+            val yOffset by swapAnimateDpAsState(
             targetValue = (-40).dp,
             swapIn = isVisible
         )
@@ -186,6 +191,7 @@ fun JavaManageScreen(
                     )
                 }
             }
+        }
         }
     }
 }

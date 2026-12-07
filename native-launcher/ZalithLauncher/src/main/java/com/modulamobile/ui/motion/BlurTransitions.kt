@@ -56,6 +56,14 @@ fun modalEnter(): EnterTransition = slideInVertically(
 
 @Composable
 fun GameLaunchTransition(active: Boolean, onComplete: () -> Unit) {
+    val performanceMode = com.modulamobile.ui.state.LocalPerformanceMode.current
+    if (performanceMode) {
+        LaunchedEffect(active) {
+            if (active) onComplete()
+        }
+        return
+    }
+
     val phase by animateIntAsState(
         targetValue = if (active) 4 else 0,
         animationSpec = keyframes {
@@ -68,7 +76,7 @@ fun GameLaunchTransition(active: Boolean, onComplete: () -> Unit) {
         }, label = "launchPhase"
     )
 
-    if (active) {
+    if (active && !com.modulamobile.ui.state.LocalPerformanceMode.current) {
         Box(Modifier.fillMaxSize()) {
             if (phase >= 1) {
                 Canvas(Modifier.fillMaxSize()) {
@@ -95,6 +103,7 @@ fun GameLaunchTransition(active: Boolean, onComplete: () -> Unit) {
 }
 
 fun Modifier.staggerEntrance(index: Int, total: Int): Modifier = composed {
+    if (com.modulamobile.ui.state.LocalPerformanceMode.current) return@composed this
     val delay = (index * 35).coerceAtMost(280)
     val visible by produceState(false) {
         delay(delay.toLong())

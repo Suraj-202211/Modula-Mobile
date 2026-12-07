@@ -1,5 +1,7 @@
 package com.modulamobile.ui.screens
 
+import androidx.compose.ui.zIndex
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -52,6 +54,11 @@ fun ProfileScreen(
     var showCustomSkinDialog by remember { mutableStateOf(false) }
     var showSignOutConfirm by remember { mutableStateOf(false) }
     var showSkinEditor by remember { mutableStateOf(false) }
+    var selectedAnim by remember { mutableStateOf("standing") }
+    val playerSkin = remember { PlayerSkin(context) }
+    DisposableEffect(Unit) {
+        onDispose { playerSkin.destroy() }
+    }
     var customSkinUrlInput by remember { mutableStateOf(AllSettings.customSkinUrl.state) }
     
     val skinPickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -196,7 +203,7 @@ fun ProfileScreen(
                                 text = if (showSkinEditor) "CLOSE" else "MANAGE",
                                 variant = GlassVariant.GOLD,
                                 onClick = { showSkinEditor = !showSkinEditor },
-                                modifier = Modifier.height(28.dp).padding(horizontal = 8.dp)
+                                modifier = Modifier.heightIn(min = 36.dp)
                             )
                         }
                         
@@ -209,13 +216,16 @@ fun ProfileScreen(
                             com.modulamobile.ui.components.SkinViewer(
                                 username = currentAccount?.username ?: "steve",
                                 uuid = if (currentAccount?.accountType.equals("Microsoft", ignoreCase = true)) currentAccount?.profileId else null,
+                                animation = selectedAnim,
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .clip(RoundedCornerShape(8.dp))
                             )
                             
                             Box(
-                                modifier = Modifier.align(Alignment.CenterEnd)
+                                modifier = Modifier
+                                    .align(Alignment.CenterEnd)
+                                    .zIndex(2f)
                             ) {
                                 androidx.compose.animation.AnimatedVisibility(
                                     visible = showSkinEditor
@@ -230,28 +240,7 @@ fun ProfileScreen(
                                         verticalArrangement = Arrangement.spacedBy(16.dp)
                                     ) {
                                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            Text("SIMULATION", style = ModulaTypography.labelSmall.copy(fontSize = 8.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Black), color = Color.White.copy(alpha=0.3f))
-                                            
-                                            listOf("standing", "walking", "running").forEach { anim ->
-                                                Box(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .background(Color.White.copy(alpha=0.05f), RoundedCornerShape(8.dp))
-                                                        .clickable { /* Update skin animation */ }
-                                                        .padding(horizontal = 12.dp, vertical = 8.dp)
-                                                ) {
-                                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                                        Text(anim.uppercase(), style = ModulaTypography.labelSmall.copy(fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Black), color = Color.White.copy(alpha=0.4f))
-                                                        Icon(if (anim == "running") Icons.Rounded.Bolt else if (anim == "walking") Icons.Rounded.DirectionsWalk else Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.White.copy(alpha=0.4f), modifier = Modifier.size(10.dp))
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        
-                                        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha=0.05f)))
-                                        
-                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            Text("DIRECT UPLOAD", style = ModulaTypography.labelSmall.copy(fontSize = 8.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Black), color = Color.White.copy(alpha=0.3f))
+                                            Text("DIRECT UPLOAD", style = ModulaTypography.labelSmall.copy(fontSize = 9.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Black), color = Color.White.copy(alpha=0.75f))
                                             
                                             Box(
                                                 modifier = Modifier

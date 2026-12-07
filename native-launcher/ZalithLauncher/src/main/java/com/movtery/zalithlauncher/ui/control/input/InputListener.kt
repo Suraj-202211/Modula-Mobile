@@ -22,4 +22,5 @@ interface InputListener {
     fun onSend(char: Char)
     fun onBackspace()
     fun onEnter()
+    fun onClose() {}
 }

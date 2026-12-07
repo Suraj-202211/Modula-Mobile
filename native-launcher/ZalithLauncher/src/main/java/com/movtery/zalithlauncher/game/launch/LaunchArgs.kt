@@ -162,6 +162,7 @@ class LaunchArgs(
         val argsList: MutableList<String> = ArrayList()
 
         if (account.isLocalAccount()) {
+            argsList.add("-Dmodula.account.type=local")
             if (account.hasSkinFile) {
                 //该离线账号拥有本地皮肤，启用离线yggdrasil服务器
                 offlineServer.start()
@@ -387,7 +388,7 @@ class LaunchArgs(
         varArgMap["game_assets"] = getAssetsHome()
         varArgMap["game_directory"] = gameDirPath.absolutePath
         varArgMap["user_properties"] = "{}"
-        varArgMap["user_type"] = "msa"
+        varArgMap["user_type"] = if (account.isLocalAccount()) "mojang" else "msa"
         varArgMap["version_name"] = gameManifest.id
 
         setLauncherInfo(varArgMap)

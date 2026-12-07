@@ -163,25 +163,37 @@ fun ProfileScreen(navController: NavHostController) {
                     
                     Spacer(Modifier.height(16.dp))
                     
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FluxButton(
-                                label = "STAND", 
-                                onClick = { currentAnim = ModelAnimation.NewIdle; animLabel = "STANDING"; playerSkin.startAnim(currentAnim) }, 
+                                label = "STAND",
+                                onClick = {
+                                    currentAnim = ModelAnimation.NewIdle
+                                    animLabel = "STANDING"
+                                    playerSkin.startAnim(ModelAnimation.NewIdle, 1.0f)
+                                },
                                 variant = FluxButtonVariant.GHOST
                             )
                             FluxButton(
-                                label = "WALK", 
-                                onClick = { currentAnim = ModelAnimation.Walking; animLabel = "WALKING"; playerSkin.startAnim(currentAnim) }, 
+                                label = "WALK",
+                                onClick = {
+                                    currentAnim = ModelAnimation.Walking
+                                    animLabel = "WALKING"
+                                    playerSkin.startAnim(ModelAnimation.Walking, 1.0f)
+                                },
                                 variant = FluxButtonVariant.GHOST
                             )
                             FluxButton(
-                                label = "RUN", 
-                                onClick = { currentAnim = ModelAnimation.Running; animLabel = "RUNNING"; playerSkin.startAnim(currentAnim) }, 
+                                label = "RUN",
+                                onClick = {
+                                    currentAnim = ModelAnimation.Running
+                                    animLabel = "RUNNING"
+                                    playerSkin.startAnim(ModelAnimation.Running, 1.4f)
+                                },
                                 variant = FluxButtonVariant.GHOST
                             )
                         }
-                        Text("$animLabel • UNTIL CUTOFF", style = LabelSM.copy(fontSize = 10.sp), color = FluxGold, fontFamily = OrbitronFamily)
+                        Text("$animLabel • ACTIVE", style = LabelSM.copy(fontSize = 11.sp), color = FluxGold, fontFamily = OrbitronFamily)
                     }
                 }
             }

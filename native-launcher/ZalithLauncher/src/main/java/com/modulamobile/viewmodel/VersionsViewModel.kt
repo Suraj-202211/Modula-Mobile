@@ -27,6 +27,45 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.decodeFromString
 
+import com.movtery.zalithlauncher.game.addons.modloader.cleanroom.CleanroomVersion
+import com.movtery.zalithlauncher.game.addons.modloader.cleanroom.CleanroomVersions
+import com.movtery.zalithlauncher.game.addons.modloader.fabriclike.fabric.FabricVersion
+import com.movtery.zalithlauncher.game.addons.modloader.fabriclike.fabric.FabricVersions
+import com.movtery.zalithlauncher.game.addons.modloader.fabriclike.legacyfabric.LegacyFabricVersion
+import com.movtery.zalithlauncher.game.addons.modloader.fabriclike.legacyfabric.LegacyFabricVersions
+import com.movtery.zalithlauncher.game.addons.modloader.fabriclike.quilt.QuiltVersion
+import com.movtery.zalithlauncher.game.addons.modloader.fabriclike.quilt.QuiltVersions
+import com.movtery.zalithlauncher.game.addons.modloader.forgelike.forge.ForgeVersion
+import com.movtery.zalithlauncher.game.addons.modloader.forgelike.forge.ForgeVersions
+import com.movtery.zalithlauncher.game.addons.modloader.forgelike.neoforge.NeoForgeVersion
+import com.movtery.zalithlauncher.game.addons.modloader.forgelike.neoforge.NeoForgeVersions
+import com.movtery.zalithlauncher.game.addons.modloader.optifine.OptiFineVersion
+import com.movtery.zalithlauncher.game.addons.modloader.optifine.OptiFineVersions
+import com.movtery.zalithlauncher.game.download.game.GameDownloadInfo
+
+enum class InstallLoaderType(val label: String) {
+    VANILLA("Vanilla"),
+    FABRIC("Fabric"),
+    FORGE("Forge"),
+    NEOFORGE("NeoForge"),
+    QUILT("Quilt"),
+    LEGACY_FABRIC("LegacyFabric"),
+    OPTIFINE("OptiFine"),
+    CLEANROOM("Cleanroom")
+}
+
+data class LoaderVersionOption(
+    val displayName: String,
+    val raw: Any
+)
+
+sealed interface LoaderFetchState {
+    data object Idle : LoaderFetchState
+    data object Loading : LoaderFetchState
+    data class Loaded(val options: List<LoaderVersionOption>) : LoaderFetchState
+    data class Error(val message: String) : LoaderFetchState
+}
+
 @HiltViewModel
 class VersionsViewModel @Inject constructor(
     private val versionRepository: VersionRepository,
@@ -54,6 +93,97 @@ class VersionsViewModel @Inject constructor(
     val error: StateFlow<String?> = _error.asStateFlow()
     
     val installedVersions = installedVersionDao.getAllInstalledVersions()
+
+    private val _loaderFetchState = MutableStateFlow<LoaderFetchState>(LoaderFetchState.Idle)
+    val loaderFetchState: StateFlow<LoaderFetchState> = _loaderFetchState.asStateFlow()
+
+    fun fetchLoaderVersions(mcVersion: String, loader: InstallLoaderType) {
+        if (loader == InstallLoaderType.VANILLA) {
+            _loaderFetchState.value = LoaderFetchState.Idle
+            return
+        }
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            _loaderFetchState.value = LoaderFetchState.Loading
+            runCatching {
+                when (loader) {
+                    InstallLoaderType.VANILLA -> emptyList()
+                    InstallLoaderType.FABRIC -> FabricVersions.fetchFabricLoaderList(mcVersion).orEmpty().map {
+                        LoaderVersionOption(it.version, it)
+                    }
+                    InstallLoaderType.FORGE -> ForgeVersions.fetchForgeList(mcVersion).orEmpty().map {
+                        LoaderVersionOption(it.versionName, it)
+                    }
+                    InstallLoaderType.NEOFORGE -> NeoForgeVersions.fetchNeoForgeList(gameVersion = mcVersion).orEmpty().map {
+                        LoaderVersionOption(it.versionName, it)
+                    }
+                    InstallLoaderType.QUILT -> QuiltVersions.fetchQuiltLoaderList(mcVersion).orEmpty().map {
+                        LoaderVersionOption(it.version, it)
+                    }
+                    InstallLoaderType.LEGACY_FABRIC -> LegacyFabricVersions.fetchFabricLoaderList(mcVersion).orEmpty().map {
+                        LoaderVersionOption(it.version, it)
+                    }
+                    InstallLoaderType.OPTIFINE -> OptiFineVersions.fetchOptiFineList(gameVersion = mcVersion).orEmpty().map {
+                        LoaderVersionOption(it.realVersion, it)
+                    }
+                    InstallLoaderType.CLEANROOM -> CleanroomVersions.fetchLoaderList(mcVersion).orEmpty().map {
+                        LoaderVersionOption(it.version, it)
+                    }
+                }
+            }.onSuccess { list ->
+                _loaderFetchState.value = LoaderFetchState.Loaded(list)
+            }.onFailure { e ->
+                _loaderFetchState.value = LoaderFetchState.Error(
+                    e.localizedMessage ?: e.message ?: "Failed to load ${loader.label} versions"
+                )
+            }
+        }
+    }
+
+    fun buildGameDownloadInfo(
+        mcVersion: String,
+        customName: String,
+        overwrite: Boolean,
+        loader: InstallLoaderType,
+        selectedOption: LoaderVersionOption?
+    ): Result<GameDownloadInfo> = runCatching {
+        val raw = selectedOption?.raw
+        val resolvedName = customName.trim().ifEmpty { mcVersion }
+        when (loader) {
+            InstallLoaderType.VANILLA -> GameDownloadInfo(
+                gameVersion = mcVersion,
+                customVersionName = resolvedName,
+                overwrite = overwrite
+            )
+            InstallLoaderType.FABRIC -> {
+                val v = raw as? FabricVersion ?: error("A valid Fabric version must be selected.")
+                GameDownloadInfo(gameVersion = mcVersion, customVersionName = resolvedName, overwrite = overwrite, fabric = v)
+            }
+            InstallLoaderType.FORGE -> {
+                val v = raw as? ForgeVersion ?: error("A valid Forge version must be selected.")
+                GameDownloadInfo(gameVersion = mcVersion, customVersionName = resolvedName, overwrite = overwrite, forge = v)
+            }
+            InstallLoaderType.NEOFORGE -> {
+                val v = raw as? NeoForgeVersion ?: error("A valid NeoForge version must be selected.")
+                GameDownloadInfo(gameVersion = mcVersion, customVersionName = resolvedName, overwrite = overwrite, neoforge = v)
+            }
+            InstallLoaderType.QUILT -> {
+                val v = raw as? QuiltVersion ?: error("A valid Quilt version must be selected.")
+                GameDownloadInfo(gameVersion = mcVersion, customVersionName = resolvedName, overwrite = overwrite, quilt = v)
+            }
+            InstallLoaderType.LEGACY_FABRIC -> {
+                val v = raw as? LegacyFabricVersion ?: error("A valid LegacyFabric version must be selected.")
+                GameDownloadInfo(gameVersion = mcVersion, customVersionName = resolvedName, overwrite = overwrite, legacyFabric = v)
+            }
+            InstallLoaderType.OPTIFINE -> {
+                val v = raw as? OptiFineVersion ?: error("A valid OptiFine version must be selected.")
+                GameDownloadInfo(gameVersion = mcVersion, customVersionName = resolvedName, overwrite = overwrite, optifine = v)
+            }
+            InstallLoaderType.CLEANROOM -> {
+                val v = raw as? CleanroomVersion ?: error("A valid Cleanroom version must be selected.")
+                GameDownloadInfo(gameVersion = mcVersion, customVersionName = resolvedName, overwrite = overwrite, cleanroom = v)
+            }
+        }
+    }
 
     init {
         fetchVersions()

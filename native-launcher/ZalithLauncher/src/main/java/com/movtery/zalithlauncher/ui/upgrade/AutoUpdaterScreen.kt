@@ -135,6 +135,17 @@ fun AutoUpdaterScreen(
                     }
                     android.util.Log.d("UPDATE", "[UPDATE] Signing certificate verified")
                     
+                    val gateDecision = com.modulamobile.security.ApkInstallGate.verifyBeforeInstall(
+                        context = context,
+                        apkFile = finalApkFile,
+                        expectedVersionCode = info.versionCode
+                    )
+                    if (gateDecision is com.modulamobile.security.TrustDecision.Rejected) {
+                        android.util.Log.e("UPDATE", "[UPDATE] Pre-install trust gate rejected APK: ${gateDecision.reason} - ${gateDecision.details}")
+                        finalApkFile.delete()
+                        throw Exception("Update rejected: ${gateDecision.details}")
+                    }
+
                     statusText = "Ready to install!"
                     android.util.Log.d("UPDATE", "[UPDATE] Ready to install")
                     installApk(context, finalApkFile)

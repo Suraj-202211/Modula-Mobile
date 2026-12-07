@@ -39,6 +39,9 @@ fun Modifier.infiniteShimmer(
     initialValue: Float = 0.3f,
     targetValue: Float = 0.6f
 ): Modifier {
+    if (com.modulamobile.ui.state.LocalPerformanceMode.current) {
+        return this.then(Modifier.alpha(initialValue))
+    }
     val infiniteTransition = rememberInfiniteTransition()
 
     //循环动画

@@ -452,10 +452,7 @@ fun MandatoryUpdateScreen(
                 .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            val pulse by rememberInfiniteTransition().animateFloat(
-                0.92f, 1.08f,
-                infiniteRepeatable(tween(1000), RepeatMode.Reverse)
-            )
+            val pulse = 1f
             Image(
                 painterResource(R.drawable.ic_launcher_foreground),
                 contentDescription = null,

@@ -18,6 +18,9 @@
 
 package com.movtery.zalithlauncher.ui.screens.content.settings
 
+import androidx.compose.foundation.background
+import com.modulamobile.ui.theme.AuroraBg0
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -88,6 +91,7 @@ fun RendererSettingsScreen(
         AnimatedColumn(
             modifier = Modifier
                 .fillMaxWidth()
+                .background(AuroraBg0)
                 .verticalScroll(state = rememberScrollState())
                 .padding(all = 12.dp),
             isVisible = isVisible

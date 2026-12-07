@@ -18,6 +18,9 @@
 
 package com.movtery.zalithlauncher.ui.screens.content.settings
 
+import androidx.compose.foundation.background
+import com.modulamobile.ui.theme.AuroraBg0
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
@@ -115,6 +118,7 @@ fun ControlSettingsScreen(
         AnimatedColumn(
             modifier = Modifier
                 .fillMaxWidth()
+                .background(AuroraBg0)
                 .verticalScroll(state = rememberScrollState())
                 .padding(all = 12.dp),
             isVisible = isVisible

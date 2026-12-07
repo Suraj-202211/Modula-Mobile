@@ -355,7 +355,7 @@ class MainActivity : BaseAppCompatActivity() {
             val uiScaling by settingsViewModel.uiScaling.collectAsState(initial = 100)
             val bloomEffects by settingsViewModel.bloomEffects.collectAsState(initial = true)
             val dynamicShadows by settingsViewModel.dynamicShadows.collectAsState(initial = true)
-            val performanceMode by settingsViewModel.sustainedPerformance.collectAsState(initial = false)
+            val performanceMode by settingsViewModel.performanceMode.collectAsState()
 
             val currentColors = com.modulamobile.ui.theme.ThemeManager.getColors(themeSelection)
             val currentUiSettings = com.modulamobile.ui.state.ModulaUiSettings(
@@ -384,6 +384,7 @@ class MainActivity : BaseAppCompatActivity() {
                         fontScale = currentDensity.fontScale
                     ),
                     com.modulamobile.ui.theme.LocalModulaColors provides currentColors,
+                    com.modulamobile.ui.state.LocalPerformanceMode provides performanceMode,
                     com.modulamobile.ui.state.LocalUiSettings provides currentUiSettings
                 ) {
                     Box {
@@ -400,10 +401,12 @@ class MainActivity : BaseAppCompatActivity() {
                         )
 
                         //节日彩蛋效果层
-                        FestivalEffects(
-                            modifier = Modifier.fillMaxSize(),
-                            festivals = festivals
-                        )
+                        if (!performanceMode) {
+                            FestivalEffects(
+                                modifier = Modifier.fillMaxSize(),
+                                festivals = festivals
+                            )
+                        }
                     }
 
                 //显示赞助支持的小弹窗

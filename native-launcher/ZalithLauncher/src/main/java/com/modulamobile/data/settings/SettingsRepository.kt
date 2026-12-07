@@ -31,6 +31,9 @@ object SettingsKeys {
     val LANGUAGE_SELECTION = stringPreferencesKey("languageSelection")
     val AUTO_UPDATE = booleanPreferencesKey("autoUpdate")
     val GPU_ACCELERATION = booleanPreferencesKey("gpuAcceleration")
+    val PERFORMANCE_MODE = booleanPreferencesKey("performanceMode")
+    val TERMS_ACCEPTED_VERSION = androidx.datastore.preferences.core.intPreferencesKey("termsAcceptedVersion")
+    val TERMS_ACCEPTED_AT = androidx.datastore.preferences.core.longPreferencesKey("termsAcceptedAt")
 }
 
 @Singleton
@@ -63,6 +66,9 @@ class SettingsRepository @Inject constructor(
     val languageSelection: Flow<String> = safeData.map { it[SettingsKeys.LANGUAGE_SELECTION] ?: "ENGLISH (US)" }
     val autoUpdate: Flow<Boolean> = safeData.map { it[SettingsKeys.AUTO_UPDATE] ?: true }
     val gpuAcceleration: Flow<Boolean> = safeData.map { it[SettingsKeys.GPU_ACCELERATION] ?: true }
+    val performanceMode: Flow<Boolean> = safeData.map {
+        it[SettingsKeys.PERFORMANCE_MODE] ?: com.movtery.zalithlauncher.setting.AllSettings.sustainedPerformance.state
+    }
 
     suspend fun setThemeSelection(value: String) { dataStore.edit { it[SettingsKeys.THEME_SELECTION] = value } }
     suspend fun setParticleDensity(value: Int) { dataStore.edit { it[SettingsKeys.PARTICLE_DENSITY] = value } }
@@ -108,5 +114,19 @@ class SettingsRepository @Inject constructor(
     suspend fun setBatterySaver(value: Boolean) { 
         android.util.Log.d("SettingsRepo", "Persisting BatterySaver = $value")
         dataStore.edit { it[SettingsKeys.BATTERY_SAVER] = value } 
+    }
+    suspend fun setPerformanceMode(value: Boolean) {
+        dataStore.edit { it[SettingsKeys.PERFORMANCE_MODE] = value }
+    }
+
+    val termsAcceptedVersion: Flow<Int> = safeData.map {
+        it[SettingsKeys.TERMS_ACCEPTED_VERSION] ?: 0
+    }
+
+    suspend fun acceptTerms(version: Int, timestampMs: Long) {
+        dataStore.edit {
+            it[SettingsKeys.TERMS_ACCEPTED_VERSION] = version
+            it[SettingsKeys.TERMS_ACCEPTED_AT] = timestampMs
+        }
     }
 }

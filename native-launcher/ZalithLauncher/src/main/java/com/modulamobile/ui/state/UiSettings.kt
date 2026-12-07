@@ -12,6 +12,8 @@ data class ModulaUiSettings(
     val performanceMode: Boolean
 )
 
+val LocalPerformanceMode = staticCompositionLocalOf { false }
+
 val LocalUiSettings = staticCompositionLocalOf {
     ModulaUiSettings(
         particleDensity = 0.6f,

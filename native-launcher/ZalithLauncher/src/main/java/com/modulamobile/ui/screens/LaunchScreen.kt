@@ -27,6 +27,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.modulamobile.ui.components.*
 import com.modulamobile.ui.glass.*
 import com.modulamobile.ui.theme.*
 import com.movtery.zalithlauncher.R
@@ -196,7 +197,12 @@ fun LaunchScreen(
                         onBack()
                     },
                     icon = Icons.Filled.Close,
-                    modifier = Modifier.height(32.dp)
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                    textStyle = ModulaTypography.labelMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.sp
+                    ),
+                    modifier = Modifier.height(36.dp)
                 )
 
                 Text(
@@ -206,6 +212,58 @@ fun LaunchScreen(
                 )
 
                 Spacer(modifier = Modifier.width(32.dp))
+            }
+
+            // Preflight Warning Recovery Banner (UI-level guidance only)
+            val hasJavaIssue = javaCheck != null && !javaCheck.isCompatible
+            val hasModIssue = modValidation != null && !modValidation!!.isValid
+            if ((hasJavaIssue || isRamExcessive || hasModIssue) && !hasBypassedWarnings) {
+                AuroraSurface(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+                    AuroraStatusBadge(text = "Preflight Check", color = AuroraWarning)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    if (hasJavaIssue) {
+                        Text(
+                            "Java version may be incompatible with this Minecraft version.",
+                            style = ModulaTypography.bodyMedium,
+                            color = AuroraTextSecondary
+                        )
+                    }
+                    if (isRamExcessive) {
+                        Text(
+                            "Allocated RAM (${ramMb}MB) is high for this device (${physicalRam}MB) and may risk low-memory termination.",
+                            style = ModulaTypography.bodyMedium,
+                            color = AuroraTextSecondary
+                        )
+                    }
+                    if (hasModIssue) {
+                        Text(
+                            "Some installed mods reported compatibility or dependency warnings.",
+                            style = ModulaTypography.bodyMedium,
+                            color = AuroraTextSecondary
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (hasModIssue) {
+                            AuroraSecondaryButton(
+                                text = "Manage Mods",
+                                onClick = onNavigateToMods,
+                                modifier = Modifier.weight(1f)
+                            )
+                        } else {
+                            AuroraSecondaryButton(
+                                text = "Versions",
+                                onClick = onNavigateToVersions,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        AuroraPrimaryButton(
+                            text = "Launch Anyway",
+                            onClick = { hasBypassedWarnings = true },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
             }
 
             if (currentVersion == null) {
@@ -221,26 +279,25 @@ fun LaunchScreen(
                         Icon(
                             Icons.Rounded.Warning,
                             contentDescription = null,
-                            tint = Color(0xFFFFD700),
+                            tint = AuroraCyan,
                             modifier = Modifier.size(48.dp)
                         )
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(
                             "NO VERSION SELECTED",
                             style = ModulaTypography.titleLarge,
-                            color = Color.White
+                            color = AuroraTextPrimary
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             "Please install or choose a Minecraft version before launching.",
-                            style = ModulaTypography.labelSmall,
-                            color = TextSecondary,
+                            style = ModulaTypography.bodyMedium,
+                            color = AuroraTextSecondary,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )
                         Spacer(modifier = Modifier.height(24.dp))
-                        GlassButton(
-                            text = "GO TO VERSIONS",
-                            variant = GlassVariant.GOLD,
+                        AuroraPrimaryButton(
+                            text = "Go to Versions",
                             onClick = onNavigateToVersions,
                             modifier = Modifier.fillMaxWidth(0.8f)
                         )
@@ -496,7 +553,13 @@ fun LaunchScreen(
                                     clipboardManager.setText(AnnotatedString(jvmCommandLine))
                                     Toast.makeText(context, "JVM arguments copied to clipboard", Toast.LENGTH_SHORT).show()
                                 },
-                                modifier = Modifier.height(28.dp).padding(horizontal = 4.dp)
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                textStyle = ModulaTypography.labelSmall.copy(
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 1.sp
+                                ),
+                                modifier = Modifier.height(28.dp)
                             )
                         }
 

@@ -20,6 +20,7 @@ import kotlin.math.abs
 
 fun Modifier.velocityBlur(lazyListState: LazyListState): Modifier = composed {
     val uiSettings = com.modulamobile.ui.state.LocalUiSettings.current
+    return@composed this
 
     val firstVisibleItemScrollOffset by remember {
         derivedStateOf { lazyListState.firstVisibleItemScrollOffset }
@@ -58,7 +59,22 @@ fun Modifier.fluidPress(
     onClick: () -> Unit,
     haptic: HapticFeedback
 ): Modifier = composed {
+    val performanceMode = com.modulamobile.ui.state.LocalPerformanceMode.current
     val uiSettings = com.modulamobile.ui.state.LocalUiSettings.current
+    val reduceMotion = performanceMode || uiSettings.performanceMode
+
+    if (reduceMotion) {
+        return@composed this.pointerInput(Unit) {
+            detectTapGestures(
+                onPress = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    if (tryAwaitRelease()) {
+                        onClick()
+                    }
+                }
+            )
+        }
+    }
 
     var isPressed by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(

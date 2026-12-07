@@ -24,4 +24,7 @@ object MotionTokens {
         dampingRatio = Spring.DampingRatioLowBouncy,
         stiffness    = Spring.StiffnessLow
     )
+
+    fun effectiveDuration(durationMs: Int, performanceMode: Boolean): Int =
+        if (performanceMode) 0 else durationMs
 }
