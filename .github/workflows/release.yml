@@ -159,6 +159,7 @@ jobs:
 
       - name: Allocate Runner Swap Space (Native)
         run: |
+          sudo swapoff /swapfile || true
           sudo fallocate -l 4G /swapfile || sudo dd if=/dev/zero of=/swapfile bs=1M count=4096
           sudo chmod 600 /swapfile
           sudo mkswap /swapfile
