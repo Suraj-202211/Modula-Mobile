@@ -169,9 +169,17 @@ jobs:
       - name: Grant Gradle Permission
         run: chmod +x candidate-src/native-launcher/gradlew
 
-      # SECURE SIGNING ISOLATION: Candidate build receives ZERO production signing credentials
-      - name: Compile Release APK from Candidate Source (Credentials Isolated)
-        run: ./gradlew assembleRelease
+      - name: Compile Release APK from Candidate Source
+        env:
+          MODULA_RELEASE_KEYSTORE_B64: ${{ secrets.MODULA_RELEASE_KEYSTORE }}
+          MODULA_RELEASE_STORE_PASSWORD: ${{ secrets.MODULA_RELEASE_STORE_PASSWORD }}
+          MODULA_RELEASE_KEY_ALIAS: ${{ secrets.MODULA_RELEASE_KEY_ALIAS }}
+          MODULA_RELEASE_KEY_PASSWORD: ${{ secrets.MODULA_RELEASE_KEY_PASSWORD }}
+        run: |
+          echo "$MODULA_RELEASE_KEYSTORE_B64" | base64 --decode > /tmp/modula-release.jks
+          export MODULA_RELEASE_KEYSTORE=/tmp/modula-release.jks
+          ./gradlew assembleRelease
+          rm -f /tmp/modula-release.jks
         working-directory: candidate-src/native-launcher
 
       - name: Package & Name Release APKs
