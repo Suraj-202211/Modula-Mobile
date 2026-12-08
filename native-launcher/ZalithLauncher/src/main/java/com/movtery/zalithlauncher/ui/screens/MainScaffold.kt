@@ -70,6 +70,13 @@ fun MainScaffold(
         navBackStackEntry?.destination?.route ?: "home"
 
     val performanceMode = com.modulamobile.ui.state.LocalPerformanceMode.current
+    val updateViewModel: com.modulamobile.ui.update.UpdateViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+    val updateState by updateViewModel.state.collectAsState()
+    val isUpdateBannerDismissed by updateViewModel.isBannerDismissed.collectAsState()
+
+    LaunchedEffect(Unit) {
+        updateViewModel.checkSilently()
+    }
     val themeSelection = com.movtery.zalithlauncher.setting.AllSettings.themeSelection.state
     val themeColors = remember(themeSelection) {
         com.modulamobile.ui.theme.ThemeManager.getColors(themeSelection)
@@ -373,7 +380,7 @@ fun MainScaffold(
                     composable("more/about") {
                         com.modulamobile.ui.screens.AboutAndUpdatesScreen(
                             onBack = { navController.popBackStack() },
-                            onCheckUpdates = {}
+                            onCheckUpdates = { updateViewModel.checkManually() }
                         )
                     }
                 }
@@ -381,6 +388,15 @@ fun MainScaffold(
 
             // Layer 3: Bottom nav (always visible unless on login or launch screen)
             if (currentRoute != "login" && currentRoute != "launch") {
+                val avail = updateState as? com.modulamobile.updater.UpdateState.Available
+                if (avail != null && !isUpdateBannerDismissed) {
+                    com.modulamobile.ui.update.UpdateBanner(
+                        info = avail.info,
+                        onUpdate = { updateViewModel.startDownload(avail.info) },
+                        onDownloadFullApk = { updateViewModel.startDownload(avail.info, forceFullApk = true) },
+                        onDismiss = { updateViewModel.dismissBanner() }
+                    )
+                }
                 ModulaBottomNavigation(navController = navController)
             }
         }
