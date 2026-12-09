@@ -1,18 +1,30 @@
+import argparse
 import hashlib
 import json
 import os
 import sys
 
-if len(sys.argv) < 3 or (len(sys.argv) > 1 and sys.argv[1] in ('-h', '--help')):
-    print("Usage: python create_manifest.py <version> <apk_name> [patch_name] [repo] [old_apk_path] [old_version_code]")
-    sys.exit(0 if (len(sys.argv) > 1 and sys.argv[1] in ('-h', '--help')) else 1)
+parser = argparse.ArgumentParser(description="Generate release.json manifest")
+parser.add_argument("version", help="Release version (e.g. 1.0.2)")
+parser.add_argument("apk_name", help="APK filename")
+parser.add_argument("patch_name", nargs="?", default=None, help="Patch filename or 'none'")
+parser.add_argument("repo", nargs="?", default="unknown/repo", help="GitHub repository (owner/repo)")
+parser.add_argument("old_apk_path", nargs="?", default=None, help="Previous APK path")
+parser.add_argument("old_version_code_arg", nargs="?", default=None, help="Previous APK versionCode")
+parser.add_argument("--version-code", required=True, type=int, help="Target APK versionCode (positive integer)")
+args = parser.parse_args()
 
-version = sys.argv[1]
-apk_name = sys.argv[2]
-patch_name = sys.argv[3] if len(sys.argv) > 3 else None
-repo = sys.argv[4] if len(sys.argv) > 4 else "unknown/repo"
-old_apk_path = sys.argv[5] if len(sys.argv) > 5 else None
-old_version_code_arg = sys.argv[6] if len(sys.argv) > 6 else None
+if args.version_code <= 0:
+    print(f"Error: --version-code must be a positive integer, got {args.version_code}", file=sys.stderr)
+    sys.exit(1)
+
+version = args.version
+apk_name = args.apk_name
+patch_name = args.patch_name
+repo = args.repo
+old_apk_path = args.old_apk_path
+old_version_code_arg = args.old_version_code_arg
+version_code = args.version_code
 
 def sha256(path):
     h = hashlib.sha256()
@@ -24,16 +36,6 @@ def sha256(path):
     return h.hexdigest()
 
 patch_exists = patch_name is not None and patch_name != "none" and os.path.exists(patch_name)
-
-# Read version code from gradle.properties
-version_code = 1
-gradle_props = 'native-launcher/ZalithLauncher/gradle.properties'
-if os.path.exists(gradle_props):
-    with open(gradle_props, 'r') as f:
-        for line in f:
-            if line.startswith('launcher_version_code='):
-                version_code = int(line.split('=')[1].strip())
-                break
 
 new_apk_sha = sha256(apk_name)
 
