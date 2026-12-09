@@ -49,6 +49,9 @@ class UpdateViewModel @Inject constructor(
     private val _isBannerDismissed = MutableStateFlow(false)
     val isBannerDismissed = _isBannerDismissed.asStateFlow()
 
+    private val _resolvedPayload = MutableStateFlow<DownloadPayload?>(null)
+    val resolvedPayload: StateFlow<DownloadPayload?> = _resolvedPayload.asStateFlow()
+
     private var downloadJob: Job? = null
     private var lastCheckTime = 0L
 
@@ -108,10 +111,15 @@ class UpdateViewModel @Inject constructor(
                 if (info != null) {
                     val currentVersion = UpdateChecker.getInstalledVersionCode(context)
                     if (info.versionCode > currentVersion) {
+                        val payload = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            PayloadSelector.selectPayload(context, info)
+                        }
+                        _resolvedPayload.value = payload
                         _isBannerDismissed.value = false
                         _state.value = UpdateState.Available(info)
                     } else {
                         // Already up to date, ensure no update banner is shown
+                        _resolvedPayload.value = null
                         _state.value = UpdateState.UpToDate
                     }
                 }

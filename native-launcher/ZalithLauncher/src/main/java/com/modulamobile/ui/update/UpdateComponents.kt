@@ -50,12 +50,21 @@ val UpdateInfo.advertisedSizeBytes: Long
     get() = patchSizeBytes?.takeIf { it in 1 until apkSizeBytes } ?: apkSizeBytes
 
 
+private fun formatSize(bytes: Long): String {
+    return if (bytes < 1024L * 1024L) {
+        "${"%.1f".format(bytes / 1024f)} KB"
+    } else {
+        "${"%.1f".format(bytes / 1024f / 1024f)} MB"
+    }
+}
+
 @Composable
 fun UpdateBanner(
     info: UpdateInfo,
     onUpdate: () -> Unit,
     onDownloadFullApk: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    payload: DownloadPayload? = null
 ) {
     var expanded by remember { mutableStateOf(false) }
     val accentYellow = ModulaGold
@@ -102,10 +111,23 @@ fun UpdateBanner(
 
                     Spacer(Modifier.height(2.dp))
 
-                    val sizeLabel = if (hasPatch) {
-                        "v${info.versionName} • Delta: ${"%.1f".format(deltaBytes / 1024f / 1024f)}MB (Full: ${"%.1f".format(fullBytes / 1024f / 1024f)}MB)"
-                    } else {
-                        "v${info.versionName} • ${"%.1f".format(fullBytes / 1024f / 1024f)}MB"
+                    val sizeLabel = when (payload) {
+                        is DownloadPayload.Patch -> {
+                            "v${info.versionName} • PATCH: ${formatSize(payload.sizeBytes)} (Full: ${formatSize(fullBytes)})"
+                        }
+                        is DownloadPayload.PatchChain -> {
+                            "v${info.versionName} • PATCH_CHAIN (${payload.patches.size}): ${formatSize(payload.sizeBytes)} (Full: ${formatSize(fullBytes)})"
+                        }
+                        is DownloadPayload.FullApk -> {
+                            "v${info.versionName} • FULL_APK: ${formatSize(payload.sizeBytes)}"
+                        }
+                        null -> {
+                            if (hasPatch) {
+                                "v${info.versionName} • PATCH: ${formatSize(deltaBytes)} (Full: ${formatSize(fullBytes)})"
+                            } else {
+                                "v${info.versionName} • FULL_APK: ${formatSize(fullBytes)}"
+                            }
+                        }
                     }
 
                     Text(

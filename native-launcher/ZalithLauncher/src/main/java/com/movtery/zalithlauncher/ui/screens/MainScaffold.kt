@@ -72,6 +72,7 @@ fun MainScaffold(
     val performanceMode = com.modulamobile.ui.state.LocalPerformanceMode.current
     val updateViewModel: com.modulamobile.ui.update.UpdateViewModel = androidx.hilt.navigation.compose.hiltViewModel()
     val updateState by updateViewModel.state.collectAsState()
+    val resolvedPayload by updateViewModel.resolvedPayload.collectAsState()
     val isUpdateBannerDismissed by updateViewModel.isBannerDismissed.collectAsState()
 
     LaunchedEffect(Unit) {
@@ -394,7 +395,8 @@ fun MainScaffold(
                         info = avail.info,
                         onUpdate = { updateViewModel.startDownload(avail.info) },
                         onDownloadFullApk = { updateViewModel.startDownload(avail.info, forceFullApk = true) },
-                        onDismiss = { updateViewModel.dismissBanner() }
+                        onDismiss = { updateViewModel.dismissBanner() },
+                        payload = resolvedPayload
                     )
                 }
                 ModulaBottomNavigation(navController = navController)
