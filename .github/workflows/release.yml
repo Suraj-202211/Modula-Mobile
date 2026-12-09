@@ -283,6 +283,12 @@ jobs:
             echo "Previous APK not downloaded, skipping patch generation."
           fi
 
+      - name: Initialize patches.json
+        run: |
+          if [ ! -f patches.json ]; then
+            echo '{"schemaVersion": 1, "patches": []}' > patches.json
+          fi
+
       - name: Generate patches.json
         if: steps.prev.outputs.prev != ''
         run: |
@@ -331,13 +337,25 @@ jobs:
             fi
           fi
 
+          APK_ANALYZER="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
+          if [ ! -x "$APK_ANALYZER" ]; then
+            echo "::error::apkanalyzer not found or not executable at $APK_ANALYZER"
+            exit 1
+          fi
+          NEW_VERSION_CODE=$("$APK_ANALYZER" manifest version-code "launcher-v${VERSION}.apk" 2>/dev/null || true)
+          if ! [[ "$NEW_VERSION_CODE" =~ ^[0-9]+$ ]] || [ "$NEW_VERSION_CODE" -le 0 ]; then
+            echo "::error::Unable to extract valid numeric versionCode from launcher-v${VERSION}.apk (got '$NEW_VERSION_CODE')"
+            exit 1
+          fi
+
           python trusted-tooling/scripts/create_manifest.py \
             "${VERSION}" \
             launcher-v${VERSION}.apk \
             "${PATCH_FILE}" \
             "${{ github.repository }}" \
             "$OLD_APK" \
-            "$OLD_VERSION_CODE"
+            "$OLD_VERSION_CODE" \
+            --version-code "$NEW_VERSION_CODE"
 
       # Generate Provenance strictly using trusted-tooling
       - name: Generate Cryptographic Build Provenance via Trusted Tooling
