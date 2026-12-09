@@ -21,8 +21,10 @@ val launcherName = project.findProperty("launcher_name") as? String ?: error("Th
 val launcherShortName = project.findProperty("launcher_short_name") as? String ?: error("The \"launcher_short_name\" property is not set in gradle.properties.")
 val launcherUrl = project.findProperty("url_home") as? String ?: error("The \"url_home\" property is not set in gradle.properties.")
 
-val launcherVersionCode = (project.findProperty("launcher_version_code") as? String)?.toIntOrNull() ?: error("The \"launcher_version_code\" property is not set as an integer in gradle.properties.")
-val launcherVersionName = project.findProperty("launcher_version_name") as? String ?: error("The \"launcher_version_name\" property is not set in gradle.properties.")
+val launcherVersionCode = providers.gradleProperty("launcher_version_code").orNull?.toIntOrNull()
+    ?: error("The \"launcher_version_code\" property is not set as an integer in root gradle.properties.")
+val launcherVersionName = providers.gradleProperty("launcher_version_name").orNull
+    ?: error("The \"launcher_version_name\" property is not set in root gradle.properties.")
 
 val defaultOAuthClientID = project.findProperty("oauth_client_id") as? String
 val defaultStorePassword = project.findProperty("default_store_password") as? String ?: error("The \"default_store_password\" property is not set in gradle.properties.")
@@ -88,14 +90,51 @@ android {
         }
     }
 
+    gradle.taskGraph.whenReady {
+        val releaseTasks = allTasks.filter { task ->
+            val n = task.name
+            (n.startsWith("assembleRelease") ||
+             n.startsWith("bundleRelease") ||
+             n.startsWith("packageRelease") ||
+             n.startsWith("validateSigningRelease")) &&
+            !n.contains("test", ignoreCase = true) &&
+            !n.contains("lint", ignoreCase = true)
+        }
+        if (releaseTasks.isNotEmpty()) {
+            val missing = mutableListOf<String>()
+            if (releaseKeystorePath.isNullOrBlank()) missing.add("MODULA_RELEASE_KEYSTORE")
+            if (releaseStorePassword.isNullOrBlank()) missing.add("MODULA_RELEASE_STORE_PASSWORD")
+            if (releaseKeyAlias.isNullOrBlank()) missing.add("MODULA_RELEASE_KEY_ALIAS")
+            if (releaseKeyPassword.isNullOrBlank()) missing.add("MODULA_RELEASE_KEY_PASSWORD")
+
+            if (missing.isNotEmpty()) {
+                throw GradleException(
+                    "Production release build failed: missing required release signing environment variables: [${missing.joinToString(", ")}]. " +
+                    "Silent unsigned release builds and debug fallbacks are strictly prohibited."
+                )
+            }
+            val ksFile = File(releaseKeystorePath!!)
+            if (!ksFile.exists() || !ksFile.isFile) {
+                throw GradleException(
+                    "Production release build failed: MODULA_RELEASE_KEYSTORE file does not exist at '${ksFile.absolutePath}'."
+                )
+            }
+            if (releaseKeyAlias.isNullOrBlank()) {
+                throw GradleException("Production release build failed: MODULA_RELEASE_KEY_ALIAS is empty or invalid.")
+            }
+        }
+    }
+
+    val isMigrationTest = project.hasProperty("migration_test")
+
     defaultConfig {
         applicationId = zalithPackageName
-        applicationIdSuffix = ".v2"
+        applicationIdSuffix = if (isMigrationTest) "" else ".v2"
         minSdk = 26
         targetSdk = 35
         versionCode = launcherVersionCode
         versionName = launcherVersionName
-        manifestPlaceholders["launcher_name"] = launcherAPPName
+        manifestPlaceholders["launcher_name"] = if (isMigrationTest) "$launcherAPPName Test" else launcherAPPName
     }
 
     val localProps = Properties()
@@ -110,11 +149,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            if (hasReleaseSigning) {
-                signingConfig = signingConfigs.getByName("releaseBuild")
-            } else {
-                signingConfig = null
-            }
+            signingConfig = signingConfigs.getByName("releaseBuild")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -127,9 +162,9 @@ android {
         }
         debug {
             isMinifyEnabled = false
-            applicationIdSuffix = ".debug"
-            versionNameSuffix = "-debug"
-            signingConfig = signingConfigs.getByName("debugBuild")
+            applicationIdSuffix = if (isMigrationTest) ".migrationtest" else ".debug"
+            versionNameSuffix = if (isMigrationTest) "-migrationtest" else "-debug"
+            signingConfig = signingConfigs.getByName("debug")
             buildConfigField(
                 "String",
                 "GITHUB_TOKEN",

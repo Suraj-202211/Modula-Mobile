@@ -103,6 +103,7 @@ jobs:
       - name: Verify Protected Environment Configuration
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         run: |
           echo "Verifying that 'production-release' environment is pre-configured with Required Reviewers..."
           python scripts/verify_release_environment.py \
@@ -224,6 +225,7 @@ jobs:
         id: prev
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         run: |
           echo "Finding previous valid release APK..."
           PREV=""
@@ -242,14 +244,19 @@ jobs:
         if: steps.prev.outputs.prev != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         run: |
           PREV_TAG="${{ steps.prev.outputs.prev }}"
           VERSION=${PREV_TAG#v}
           mkdir -p previous
-          gh release download $PREV_TAG \
+          gh release download "$PREV_TAG" \
             --pattern "launcher-v${VERSION}.apk" \
-            --dir previous || echo "Previous APK not found"
-          gh release download $PREV_TAG \
+            --dir previous
+          if [ ! -f "previous/launcher-v${VERSION}.apk" ]; then
+            echo "::error::Expected previous APK launcher-v${VERSION}.apk was not downloaded from $PREV_TAG"
+            exit 1
+          fi
+          gh release download "$PREV_TAG" \
             --pattern "patches.json" \
             --dir . || echo "patches.json not found in previous release"
 
