@@ -69,7 +69,7 @@ fun SettingsScreen(
     var tempJvmArgs by remember { mutableStateOf(jvmArgs) }
     
     val context = androidx.compose.ui.platform.LocalContext.current
-    val upgradeViewModel: com.movtery.zalithlauncher.viewmodel.LauncherUpgradeViewModel = androidx.lifecycle.viewmodel.compose.viewModel(context as androidx.activity.ComponentActivity)
+    val updateViewModel: com.modulamobile.ui.update.UpdateViewModel = androidx.hilt.navigation.compose.hiltViewModel(context as androidx.activity.ComponentActivity)
     val scope = rememberCoroutineScope()
 
     var isExporting by remember { mutableStateOf(false) }
@@ -608,20 +608,8 @@ fun SettingsScreen(
                     GlassGhostButton("CLEAR GAME CACHE", onClick = { showCacheDialog = true }, modifier = Modifier.fillMaxWidth())
                     GlassGhostButton("RESET SETTINGS TO DEFAULT", onClick = { showResetDialog = true }, modifier = Modifier.fillMaxWidth())
                     GlassButton("CHECK FOR UPDATES", onClick = {
-                        scope.launch {
-                            try {
-                                upgradeViewModel.checkManually(
-                                    onInProgress = {
-                                        android.widget.Toast.makeText(context, "Checking for updates...", android.widget.Toast.LENGTH_SHORT).show()
-                                    },
-                                    onIsLatest = {
-                                        android.widget.Toast.makeText(context, "You are on the latest version!", android.widget.Toast.LENGTH_SHORT).show()
-                                    }
-                                )
-                            } catch (e: Exception) {
-                                android.widget.Toast.makeText(context, "Check too frequent or failed", android.widget.Toast.LENGTH_SHORT).show()
-                            }
-                        }
+                        android.widget.Toast.makeText(context, "Checking for updates...", android.widget.Toast.LENGTH_SHORT).show()
+                        updateViewModel.checkSilently(force = true)
                     }, modifier = Modifier.fillMaxWidth())
                     GlassGhostButton("LOGOUT SESSION", onClick = { showLogoutDialog = true }, modifier = Modifier.fillMaxWidth())
                 }
