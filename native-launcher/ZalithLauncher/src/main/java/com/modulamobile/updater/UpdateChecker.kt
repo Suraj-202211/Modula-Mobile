@@ -117,9 +117,9 @@ class UpdateChecker @Inject constructor(
         }
 
     fun calculateRequiredStorage(payload: DownloadPayload, fullApkSize: Long): Long {
-        val stagingOverhead = (fullApkSize * 1.5).toLong()
+        val stagingOverhead = fullApkSize + (32L * 1024 * 1024)
         return when (payload) {
-            is DownloadPayload.FullApk -> fullApkSize * 2
+            is DownloadPayload.FullApk -> fullApkSize + (64L * 1024 * 1024)
             is DownloadPayload.Patch -> payload.sizeBytes + stagingOverhead
             is DownloadPayload.PatchChain -> (payload.patches.maxOfOrNull { it.patchSizeBytes } ?: 0L) + stagingOverhead
         }
