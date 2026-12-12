@@ -244,68 +244,97 @@ class ApkInstaller @Inject constructor(
             .putString(KEY_PENDING_APK_PATH, apkFile.absolutePath)
             .apply()
 
-        val authority = "${context.packageName}.update.provider"
-        val apkUri = FileProvider.getUriForFile(context, authority, apkFile)
-        Log.d(TAG, "[$TAG] INSTALL STAGE = URI_CREATED: uri=$apkUri, authority=$authority")
+        var session: android.content.pm.PackageInstaller.Session? = null
+        try {
+            val packageInstaller = context.packageManager.packageInstaller
+            val params = android.content.pm.PackageInstaller.SessionParams(
+                android.content.pm.PackageInstaller.SessionParams.MODE_FULL_INSTALL
+            ).apply {
+                setAppPackageName(context.packageName)
+                setSize(fileSize)
+            }
+            val sessionId = packageInstaller.createSession(params)
+            session = packageInstaller.openSession(sessionId)
+            Log.d(TAG, "[$TAG] INSTALL STAGE = SESSION_CREATED: sessionId=$sessionId, size=$fileSize")
 
-        val intent = createPackageInstallIntent(apkUri)
+            session.openWrite("base.apk", 0, fileSize).use { out ->
+                apkFile.inputStream().use { input ->
+                    input.copyTo(out, bufferSize = 64 * 1024)
+                }
+                session.fsync(out)
+            }
+            Log.d(TAG, "[$TAG] INSTALL STAGE = SESSION_WRITTEN: sessionId=$sessionId")
 
-        val installerPkg = resolveInstallerPackage(
-            packageManager = context.packageManager,
-            intent = intent,
-            selfPackageName = context.packageName
-        )
-        Log.d(TAG, "[$TAG] INSTALL STAGE = RESOLVED_INSTALLER: installerPackage=$installerPkg")
-
-        if (installerPkg != null) {
-            intent.setPackage(installerPkg)
-
-            try {
-                context.grantUriPermission(
-                    installerPkg,
-                    apkUri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION
-                )
-                Log.d(TAG, "[$TAG] INSTALL STAGE = URI_PERMISSION_GRANTED to $installerPkg")
-            } catch (e: Exception) {
-                Log.w(
-                    TAG,
-                    "[$TAG] Failed to grant URI permission to $installerPkg: ${e.message}"
-                )
+            val action = "${context.packageName}.OTA_INSTALL_RESULT.$sessionId"
+            val receiver = object : android.content.BroadcastReceiver() {
+                override fun onReceive(ctx: Context, intent: Intent) {
+                    val status = intent.getIntExtra(
+                        android.content.pm.PackageInstaller.EXTRA_STATUS,
+                        android.content.pm.PackageInstaller.STATUS_FAILURE
+                    )
+                    val message = intent.getStringExtra(android.content.pm.PackageInstaller.EXTRA_STATUS_MESSAGE)
+                    when (status) {
+                        android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                            @Suppress("DEPRECATION")
+                            val confirmIntent = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+                            if (confirmIntent != null) {
+                                confirmIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                try {
+                                    ctx.startActivity(confirmIntent)
+                                    Log.d(TAG, "[$TAG] INSTALL STAGE = USER_CONFIRMATION_LAUNCHED: sessionId=$sessionId")
+                                } catch (e: Exception) {
+                                    Log.e(TAG, "[$TAG] Failed to launch user confirmation: ${e.message}")
+                                    try { ctx.unregisterReceiver(this) } catch (_: Exception) {}
+                                }
+                            }
+                        }
+                        android.content.pm.PackageInstaller.STATUS_SUCCESS -> {
+                            Log.d(TAG, "[$TAG] INSTALL STAGE = SESSION_SUCCESS: sessionId=$sessionId")
+                            try { ctx.unregisterReceiver(this) } catch (_: Exception) {}
+                        }
+                        else -> {
+                            Log.e(TAG, "[$TAG] INSTALL STAGE = SESSION_FAILED: sessionId=$sessionId, status=$status, msg=$message")
+                            try { ctx.unregisterReceiver(this) } catch (_: Exception) {}
+                        }
+                    }
+                }
             }
 
-            try {
-                context.startActivity(intent)
-                Log.d(TAG, "[$TAG] INSTALL STAGE = LAUNCHED: Package installer started (targetPkg=$installerPkg)")
-                return
-            } catch (e: Exception) {
-                Log.e(TAG, "[$TAG] Failed to start pinned installer: ${e.message}")
+            val filter = android.content.IntentFilter(action)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                @Suppress("UnspecifiedRegisterReceiverFlag")
+                context.registerReceiver(receiver, filter)
             }
+
+            val piFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_MUTABLE
+            } else {
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT
+            }
+            val pendingIntent = android.app.PendingIntent.getBroadcast(
+                context,
+                sessionId,
+                Intent(action).setPackage(context.packageName),
+                piFlags
+            )
+
+            // Delete temporary APK only after successful session write & verification, immediately before commit
+            if (apkFile.exists() && apkFile.delete()) {
+                Log.d(TAG, "[$TAG] INSTALL STAGE = TEMP_APK_DELETED: ${apkFile.name}")
+            }
+
+            session.commit(pendingIntent.intentSender)
+            Log.d(TAG, "[$TAG] INSTALL STAGE = SESSION_COMMITTED: sessionId=$sessionId")
+            return
+        } catch (e: Exception) {
+            Log.e(TAG, "[$TAG] INSTALL STAGE = SESSION_ERROR: ${e.message}", e)
+            try { session?.abandon() } catch (_: Exception) {}
+            return
+        } finally {
+            try { session?.close() } catch (_: Exception) {}
         }
-
-        // Fallback: use Android's ACTION_INSTALL_PACKAGE, strictly pinned to verified installer
-        if (installerPkg != null) {
-            val fallback = Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
-                setDataAndType(apkUri, APK_MIME_TYPE)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                clipData = android.content.ClipData.newRawUri("APK update", apkUri)
-                setPackage(installerPkg)
-            }
-
-            try {
-                context.grantUriPermission(installerPkg, apkUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                context.startActivity(fallback)
-                Log.d(TAG, "[$TAG] INSTALL STAGE = LAUNCHED: Fallback pinned INSTALL_PACKAGE intent launched (target=$installerPkg)")
-                return
-            } catch (e: Exception) {
-                Log.e(TAG, "[$TAG] Unable to launch Android package installer: ${e.message}")
-            }
-        }
-
-        // Under no circumstances do we launch an unpinned intent that could resolve back to self
-        Log.e(TAG, "[$TAG] INSTALL STAGE = FAILED: Refusing to launch unpinned intent: no safe external package installer resolved on device")
-        throw android.content.ActivityNotFoundException("No verified external package installer found on device.")
     }
 
     /**
