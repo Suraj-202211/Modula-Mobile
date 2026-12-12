@@ -251,7 +251,6 @@ class ApkInstaller @Inject constructor(
                 android.content.pm.PackageInstaller.SessionParams.MODE_FULL_INSTALL
             ).apply {
                 setAppPackageName(context.packageName)
-                setSize(fileSize)
             }
             val sessionId = packageInstaller.createSession(params)
             session = packageInstaller.openSession(sessionId)
