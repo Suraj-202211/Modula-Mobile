@@ -136,6 +136,31 @@ class ApkDownloader @Inject constructor(
         )
     }
 
+    /**
+     * Downloads and SHA-256 verifies a direct delta patch without reconstructing a full APK on disk.
+     */
+    suspend fun downloadAndVerifyPatchOnly(
+        info: UpdateInfo,
+        payload: DownloadPayload.Patch,
+        onProgress: (Float, Float, Float, Float, Int, Int) -> Unit
+    ): File = withContext(Dispatchers.IO) {
+        val updateDir = File(context.filesDir, "updates").apply { mkdirs() }
+        val patchFile = File(updateDir, "ModulaMobile-${info.versionName}.patch")
+        if (patchFile.exists()) patchFile.delete()
+
+        downloadFileContentAtomic(payload.url, patchFile, payload.sizeBytes) { downloaded, total, speed ->
+            val p = if (total > 0) downloaded.toFloat() / total.toFloat() else 0f
+            onProgress(p, downloaded / 1024f / 1024f, total / 1024f / 1024f, speed, 1, 1)
+        }
+
+        val actualPatchSha = calculateSha256(patchFile)
+        if (!actualPatchSha.equals(payload.sha256, ignoreCase = true)) {
+            patchFile.delete()
+            throw SecurityException("Patch SHA-256 mismatch: expected=${payload.sha256}, actual=$actualPatchSha")
+        }
+        patchFile
+    }
+
     private suspend fun processPatchChain(
         payload: DownloadPayload.PatchChain,
         info: UpdateInfo,

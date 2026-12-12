@@ -337,6 +337,164 @@ class ApkInstaller @Inject constructor(
     }
 
     /**
+     * Streams a bsdiff patch directly into a PackageInstaller.Session via a ParcelFileDescriptor pipe,
+     * verifies the staged APK SHA-256 via session.openRead(), and commits without creating a
+     * temporary full APK file in app-private storage.
+     */
+    fun installFromPatchStream(
+        sourceApkFile: File,
+        patchFile: File,
+        expectedTargetSha256: String,
+        targetVersionCode: Int,
+        targetVersionName: String = ""
+    ) {
+        if (!sourceApkFile.isFile || !sourceApkFile.canRead()) {
+            throw java.io.IOException("Source APK missing or unreadable: ${sourceApkFile.absolutePath}")
+        }
+        if (!patchFile.isFile || !patchFile.canRead() || patchFile.length() <= 0L) {
+            throw java.io.IOException("Patch file missing or empty: ${patchFile.absolutePath}")
+        }
+
+        prefs.edit()
+            .putInt(KEY_PENDING_VERSION_CODE, targetVersionCode)
+            .putString(KEY_PENDING_VERSION_NAME, targetVersionName)
+            .remove(KEY_PENDING_APK_PATH)
+            .apply()
+
+        var session: android.content.pm.PackageInstaller.Session? = null
+        try {
+            val packageInstaller = context.packageManager.packageInstaller
+            val params = android.content.pm.PackageInstaller.SessionParams(
+                android.content.pm.PackageInstaller.SessionParams.MODE_FULL_INSTALL
+            ).apply {
+                setAppPackageName(context.packageName)
+            }
+            val sessionId = packageInstaller.createSession(params)
+            session = packageInstaller.openSession(sessionId)
+            Log.d(TAG, "[$TAG] STREAM STAGE = SESSION_CREATED: sessionId=$sessionId")
+
+            val pipe = android.os.ParcelFileDescriptor.createPipe()
+            val pipeRead = pipe[0]
+            val pipeWrite = pipe[1]
+
+            var patchResult = -1
+            var patchError: Throwable? = null
+            val producer = Thread {
+                try {
+                    patchResult = com.movtery.zalithlauncher.upgrade.BsPatch.applyPatchToFd(
+                        sourceApkFile.absolutePath,
+                        pipeWrite.fd,
+                        patchFile.absolutePath
+                    )
+                } catch (t: Throwable) {
+                    patchError = t
+                } finally {
+                    try { pipeWrite.close() } catch (_: Exception) {}
+                }
+            }.apply { start() }
+
+            try {
+                session.openWrite("base.apk", 0, -1).use { out ->
+                    android.os.ParcelFileDescriptor.AutoCloseInputStream(pipeRead).use { input ->
+                        input.copyTo(out, bufferSize = 64 * 1024)
+                    }
+                    session.fsync(out)
+                }
+            } finally {
+                try { pipeRead.close() } catch (_: Exception) {}
+            }
+
+            producer.join()
+            if (patchError != null) {
+                throw java.io.IOException("Streaming bsdiff failed: ${patchError?.message}", patchError)
+            }
+            if (patchResult != 0) {
+                throw java.io.IOException("Streaming bsdiff returned non-zero code: $patchResult")
+            }
+            Log.d(TAG, "[$TAG] STREAM STAGE = SESSION_WRITTEN: sessionId=$sessionId")
+
+            // Verify staged APK SHA-256 via session.openRead() before commit
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+            session.openRead("base.apk").use { stagedIn ->
+                val buf = ByteArray(64 * 1024)
+                while (true) {
+                    val n = stagedIn.read(buf)
+                    if (n <= 0) break
+                    digest.update(buf, 0, n)
+                }
+            }
+            val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
+            if (expectedTargetSha256.isBlank() || !actualSha.equals(expectedTargetSha256, ignoreCase = true)) {
+                throw SecurityException("Staged APK SHA-256 mismatch: expected=$expectedTargetSha256, actual=$actualSha")
+            }
+            Log.d(TAG, "[$TAG] STREAM STAGE = SHA256_VERIFIED: $actualSha")
+
+            val action = "${context.packageName}.OTA_INSTALL_RESULT.$sessionId"
+            val receiver = object : android.content.BroadcastReceiver() {
+                override fun onReceive(ctx: Context, intent: Intent) {
+                    val status = intent.getIntExtra(
+                        android.content.pm.PackageInstaller.EXTRA_STATUS,
+                        android.content.pm.PackageInstaller.STATUS_FAILURE
+                    )
+                    val message = intent.getStringExtra(android.content.pm.PackageInstaller.EXTRA_STATUS_MESSAGE)
+                    when (status) {
+                        android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                            @Suppress("DEPRECATION")
+                            val confirmIntent = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+                            if (confirmIntent != null) {
+                                confirmIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                try {
+                                    ctx.startActivity(confirmIntent)
+                                } catch (e: Exception) {
+                                    Log.e(TAG, "[$TAG] Failed to launch user confirmation: ${e.message}")
+                                    try { ctx.unregisterReceiver(this) } catch (_: Exception) {}
+                                }
+                            }
+                        }
+                        android.content.pm.PackageInstaller.STATUS_SUCCESS -> {
+                            Log.d(TAG, "[$TAG] STREAM STAGE = SESSION_SUCCESS: sessionId=$sessionId")
+                            try { ctx.unregisterReceiver(this) } catch (_: Exception) {}
+                        }
+                        else -> {
+                            Log.e(TAG, "[$TAG] STREAM STAGE = SESSION_FAILED: sessionId=$sessionId, status=$status, msg=$message")
+                            try { ctx.unregisterReceiver(this) } catch (_: Exception) {}
+                        }
+                    }
+                }
+            }
+
+            val filter = android.content.IntentFilter(action)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                @Suppress("UnspecifiedRegisterReceiverFlag")
+                context.registerReceiver(receiver, filter)
+            }
+
+            val piFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_MUTABLE
+            } else {
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT
+            }
+            val pendingIntent = android.app.PendingIntent.getBroadcast(
+                context,
+                sessionId,
+                Intent(action).setPackage(context.packageName),
+                piFlags
+            )
+
+            session.commit(pendingIntent.intentSender)
+            Log.d(TAG, "[$TAG] STREAM STAGE = SESSION_COMMITTED: sessionId=$sessionId")
+        } catch (e: Exception) {
+            Log.e(TAG, "[$TAG] STREAM STAGE = SESSION_ERROR: ${e.message}", e)
+            try { session?.abandon() } catch (_: Exception) {}
+            throw e
+        } finally {
+            try { session?.close() } catch (_: Exception) {}
+        }
+    }
+
+    /**
      * Checks if a previous install was initiated and evaluates its outcome using dynamic PackageManager version.
      */
     fun checkPendingInstallResult(): PendingInstallResult {

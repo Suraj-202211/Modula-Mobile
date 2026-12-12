@@ -159,6 +159,24 @@ class UpdateViewModel @Inject constructor(
             totalSteps = totalSteps
         )
 
+        if (payload is DownloadPayload.Patch) {
+            return downloader.downloadAndVerifyPatchOnly(
+                info = info,
+                payload = payload,
+                onProgress = { progress, dMb, tMb, speed, step, steps ->
+                    _state.value = UpdateState.Downloading(
+                        info = info,
+                        progress = progress,
+                        downloadedMb = dMb,
+                        totalMb = tMb,
+                        speedMbps = speed,
+                        currentStep = step,
+                        totalSteps = steps
+                    )
+                }
+            )
+        }
+
         return downloader.download(
             info = info,
             payload = payload,
@@ -289,7 +307,23 @@ class UpdateViewModel @Inject constructor(
             }
 
             dataStore.edit { it[targetVersionKey] = targetVersionCode }
-            installer.install(apkFile, targetVersionCode, targetVersionName)
+            val currentPayload = _resolvedPayload.value
+            if (currentPayload is DownloadPayload.Patch && apkFile.name.endsWith(".patch", ignoreCase = true)) {
+                try {
+                    val sourceFile = File(context.applicationInfo.sourceDir)
+                    installer.installFromPatchStream(
+                        sourceApkFile = sourceFile,
+                        patchFile = apkFile,
+                        expectedTargetSha256 = currentPayload.targetSha256,
+                        targetVersionCode = targetVersionCode,
+                        targetVersionName = targetVersionName
+                    )
+                } finally {
+                    apkFile.delete()
+                }
+            } else {
+                installer.install(apkFile, targetVersionCode, targetVersionName)
+            }
         }
     }
 
