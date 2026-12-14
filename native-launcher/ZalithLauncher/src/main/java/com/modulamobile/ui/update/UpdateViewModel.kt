@@ -314,13 +314,18 @@ class UpdateViewModel @Inject constructor(
             if (isStreamingPatch) {
                 try {
                     val sourceFile = File(context.applicationInfo.sourceDir)
-                    installer.installFromPatchStream(
-                        sourceApkFile = sourceFile,
-                        patchFile = apkFile,
-                        expectedTargetSha256 = currentPayload.targetSha256,
-                        targetVersionCode = targetVersionCode,
-                        targetVersionName = targetVersionName
-                    )
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        installer.installFromPatchStream(
+                            sourceApkFile = sourceFile,
+                            patchFile = apkFile,
+                            expectedTargetSha256 = currentPayload.targetSha256,
+                            targetVersionCode = targetVersionCode,
+                            targetVersionName = targetVersionName
+                        )
+                    }
+                } catch (e: Exception) {
+                    Log.e("OTA-INSTALL", "[OTA-INSTALL] Streaming patch install failed: ${e.message}", e)
+                    _state.value = UpdateState.Failed(null, "Update failed: ${e.message}", OtaErrorCode.INSTALL_FAILED)
                 } finally {
                     apkFile.delete()
                 }
