@@ -285,7 +285,7 @@ object ApkInstallGate {
         }
 
         Log.d(TAG, "Pre-installation trust audit APPROVED for APK: ${apkFile.name} (versionCode=$archiveVersionCode)")
-        return signerDecision(
+        return TrustDecision.Approved(
             signerFingerprint = archiveFingerprints.first(),
             details = "APK verified by pre-installation trust gate: signer valid, package bound, version monotonic."
         )
