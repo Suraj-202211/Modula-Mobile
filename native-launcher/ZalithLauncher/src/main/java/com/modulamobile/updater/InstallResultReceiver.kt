@@ -34,12 +34,12 @@ class InstallResultReceiver : BroadcastReceiver() {
         const val TAG = "OTA-INSTALL"
         const val ACTION_INSTALL_RESULT = "com.modulamobile.updater.ACTION_INSTALL_RESULT"
         const val EXTRA_SESSION_ID = "extra_session_id"
-        private const val PREFS_NAME = "modula_installer_state"
-        private const val KEY_PENDING_VERSION_CODE = "pending_version_code"
-        private const val KEY_PENDING_SESSION_ID = "pending_session_id"
-        private const val KEY_PENDING_STATUS = "pending_install_status"
-        private const val KEY_PENDING_ERROR_CODE = "pending_install_error_code"
-        private const val KEY_PENDING_MESSAGE = "pending_install_message"
+        const val PREFS_NAME = "modula_installer_state"
+        const val KEY_PENDING_VERSION_CODE = "pending_install_version_code"
+        const val KEY_PENDING_SESSION_ID = "pending_session_id"
+        const val KEY_PENDING_STATUS = "pending_install_status"
+        const val KEY_PENDING_ERROR_CODE = "pending_install_error_code"
+        const val KEY_PENDING_MESSAGE = "pending_install_message"
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -52,10 +52,17 @@ class InstallResultReceiver : BroadcastReceiver() {
             PackageInstaller.STATUS_FAILURE
         )
         val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val expectedSessionId = prefs.getInt(KEY_PENDING_SESSION_ID, -1)
+        if (expectedSessionId > 0 && sessionId > 0 && sessionId != expectedSessionId) {
+            Log.w(TAG, "[$TAG] Ignoring result for stale sessionId=$sessionId (expected=$expectedSessionId)")
+            return
+        }
 
         when (status) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 Log.d(TAG, "[$TAG] STATUS_PENDING_USER_ACTION: sessionId=$sessionId")
+                persistResult(context, sessionId, "PENDING_USER_ACTION", null, null)
                 InstallResultBus.emit(InstallResultEvent.PendingUserAction(sessionId))
                 @Suppress("DEPRECATION")
                 val confirmIntent = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
@@ -128,6 +135,6 @@ class InstallResultReceiver : BroadcastReceiver() {
             .putString(KEY_PENDING_STATUS, status)
             .putString(KEY_PENDING_ERROR_CODE, errorCode?.name)
             .putString(KEY_PENDING_MESSAGE, message)
-            .apply()
+            .commit()
     }
 }

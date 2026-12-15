@@ -365,7 +365,12 @@ class UpdateViewModel @Inject constructor(
                     apkFile.delete()
                 }
             } else {
-                installer.install(apkFile, targetVersionCode, targetVersionName)
+                try {
+                    installer.install(apkFile, targetVersionCode, targetVersionName)
+                } catch (e: Exception) {
+                    Log.e("OTA-INSTALL", "[OTA-INSTALL] Full APK install failed: ${e.message}", e)
+                    _state.value = UpdateState.Failed(null, "Update failed: ${e.message}", OtaErrorCode.INSTALL_FAILED)
+                }
             }
         }
     }

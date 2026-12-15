@@ -265,58 +265,19 @@ class ApkInstaller @Inject constructor(
             }
             Log.d(TAG, "[$TAG] INSTALL STAGE = SESSION_WRITTEN: sessionId=$sessionId")
 
-            val action = "${context.packageName}.OTA_INSTALL_RESULT.$sessionId"
-            val receiver = object : android.content.BroadcastReceiver() {
-                override fun onReceive(ctx: Context, intent: Intent) {
-                    val status = intent.getIntExtra(
-                        android.content.pm.PackageInstaller.EXTRA_STATUS,
-                        android.content.pm.PackageInstaller.STATUS_FAILURE
-                    )
-                    val message = intent.getStringExtra(android.content.pm.PackageInstaller.EXTRA_STATUS_MESSAGE)
-                    when (status) {
-                        android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-                            @Suppress("DEPRECATION")
-                            val confirmIntent = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
-                            if (confirmIntent != null) {
-                                confirmIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                try {
-                                    ctx.startActivity(confirmIntent)
-                                    Log.d(TAG, "[$TAG] INSTALL STAGE = USER_CONFIRMATION_LAUNCHED: sessionId=$sessionId")
-                                } catch (e: Exception) {
-                                    Log.e(TAG, "[$TAG] Failed to launch user confirmation: ${e.message}")
-                                    try { ctx.unregisterReceiver(this) } catch (_: Exception) {}
-                                }
-                            }
-                        }
-                        android.content.pm.PackageInstaller.STATUS_SUCCESS -> {
-                            Log.d(TAG, "[$TAG] INSTALL STAGE = SESSION_SUCCESS: sessionId=$sessionId")
-                            try { ctx.unregisterReceiver(this) } catch (_: Exception) {}
-                        }
-                        else -> {
-                            Log.e(TAG, "[$TAG] INSTALL STAGE = SESSION_FAILED: sessionId=$sessionId, status=$status, msg=$message")
-                            try { ctx.unregisterReceiver(this) } catch (_: Exception) {}
-                        }
-                    }
-                }
-            }
-
-            val filter = android.content.IntentFilter(action)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
-            } else {
-                @Suppress("UnspecifiedRegisterReceiverFlag")
-                context.registerReceiver(receiver, filter)
-            }
-
             val piFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_MUTABLE
             } else {
                 android.app.PendingIntent.FLAG_UPDATE_CURRENT
             }
+            val resultIntent = Intent(context, InstallResultReceiver::class.java).apply {
+                action = InstallResultReceiver.ACTION_INSTALL_RESULT
+                putExtra(InstallResultReceiver.EXTRA_SESSION_ID, sessionId)
+            }
             val pendingIntent = android.app.PendingIntent.getBroadcast(
                 context,
                 sessionId,
-                Intent(action).setPackage(context.packageName),
+                resultIntent,
                 piFlags
             )
 
@@ -331,7 +292,7 @@ class ApkInstaller @Inject constructor(
         } catch (e: Exception) {
             Log.e(TAG, "[$TAG] INSTALL STAGE = SESSION_ERROR: ${e.message}", e)
             try { session?.abandon() } catch (_: Exception) {}
-            return
+            throw e
         } finally {
             try { session?.close() } catch (_: Exception) {}
         }
@@ -409,15 +370,12 @@ class ApkInstaller @Inject constructor(
                 try { pipeRead.close() } catch (_: Exception) {}
                 try { pipeWrite.close() } catch (_: Exception) {}
                 try {
-                    producer.join(10_000L)
+                    producer.join()
                 } catch (_: InterruptedException) {
                     Thread.currentThread().interrupt()
                 }
             }
 
-            if (producer.isAlive) {
-                throw java.io.IOException("Streaming bsdiff producer did not terminate within timeout")
-            }
             if (consumerError != null) {
                 throw consumerError
             }
