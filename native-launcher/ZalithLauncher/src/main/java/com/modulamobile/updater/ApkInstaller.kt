@@ -253,6 +253,7 @@ class ApkInstaller @Inject constructor(
                 setAppPackageName(context.packageName)
             }
             val sessionId = packageInstaller.createSession(params)
+            prefs.edit().putInt("pending_session_id", sessionId).apply()
             session = packageInstaller.openSession(sessionId)
             Log.d(TAG, "[$TAG] INSTALL STAGE = SESSION_CREATED: sessionId=$sessionId, size=$fileSize")
 
@@ -370,6 +371,7 @@ class ApkInstaller @Inject constructor(
                 setAppPackageName(context.packageName)
             }
             val sessionId = packageInstaller.createSession(params)
+            prefs.edit().putInt("pending_session_id", sessionId).apply()
             session = packageInstaller.openSession(sessionId)
             Log.d(TAG, "[$TAG] STREAM STAGE = SESSION_CREATED: sessionId=$sessionId")
 
@@ -393,6 +395,7 @@ class ApkInstaller @Inject constructor(
                 }
             }.apply { start() }
 
+            var consumerError: Throwable? = null
             try {
                 session.openWrite("base.apk", 0, -1).use { out ->
                     android.os.ParcelFileDescriptor.AutoCloseInputStream(pipeRead).use { input ->
@@ -400,11 +403,21 @@ class ApkInstaller @Inject constructor(
                     }
                     session.fsync(out)
                 }
+            } catch (t: Throwable) {
+                consumerError = t
             } finally {
                 try { pipeRead.close() } catch (_: Exception) {}
+                try { pipeWrite.close() } catch (_: Exception) {}
+                try {
+                    producer.join(10_000L)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                }
             }
 
-            producer.join()
+            if (consumerError != null) {
+                throw consumerError
+            }
             if (patchError != null) {
                 throw java.io.IOException("Streaming bsdiff failed: ${patchError?.message}", patchError)
             }
@@ -424,62 +437,30 @@ class ApkInstaller @Inject constructor(
                 }
             }
             val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
-            if (expectedTargetSha256.isBlank() || !actualSha.equals(expectedTargetSha256, ignoreCase = true)) {
-                throw SecurityException("Staged APK SHA-256 mismatch: expected=$expectedTargetSha256, actual=$actualSha")
+            val gateDecision = com.modulamobile.security.ApkInstallGate.verifyStreamingBeforeCommit(
+                context = context,
+                expectedTargetSha256 = expectedTargetSha256,
+                actualStagedSha256 = actualSha,
+                expectedVersionCode = targetVersionCode
+            )
+            if (gateDecision is com.modulamobile.security.TrustDecision.Rejected) {
+                throw SecurityException("Streaming install rejected by trust gate: ${gateDecision.reason} - ${gateDecision.details}")
             }
-            Log.d(TAG, "[$TAG] STREAM STAGE = SHA256_VERIFIED: $actualSha")
-
-            val action = "${context.packageName}.OTA_INSTALL_RESULT.$sessionId"
-            val receiver = object : android.content.BroadcastReceiver() {
-                override fun onReceive(ctx: Context, intent: Intent) {
-                    val status = intent.getIntExtra(
-                        android.content.pm.PackageInstaller.EXTRA_STATUS,
-                        android.content.pm.PackageInstaller.STATUS_FAILURE
-                    )
-                    val message = intent.getStringExtra(android.content.pm.PackageInstaller.EXTRA_STATUS_MESSAGE)
-                    when (status) {
-                        android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-                            @Suppress("DEPRECATION")
-                            val confirmIntent = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
-                            if (confirmIntent != null) {
-                                confirmIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                try {
-                                    ctx.startActivity(confirmIntent)
-                                } catch (e: Exception) {
-                                    Log.e(TAG, "[$TAG] Failed to launch user confirmation: ${e.message}")
-                                    try { ctx.unregisterReceiver(this) } catch (_: Exception) {}
-                                }
-                            }
-                        }
-                        android.content.pm.PackageInstaller.STATUS_SUCCESS -> {
-                            Log.d(TAG, "[$TAG] STREAM STAGE = SESSION_SUCCESS: sessionId=$sessionId")
-                            try { ctx.unregisterReceiver(this) } catch (_: Exception) {}
-                        }
-                        else -> {
-                            Log.e(TAG, "[$TAG] STREAM STAGE = SESSION_FAILED: sessionId=$sessionId, status=$status, msg=$message")
-                            try { ctx.unregisterReceiver(this) } catch (_: Exception) {}
-                        }
-                    }
-                }
-            }
-
-            val filter = android.content.IntentFilter(action)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
-            } else {
-                @Suppress("UnspecifiedRegisterReceiverFlag")
-                context.registerReceiver(receiver, filter)
-            }
+            Log.d(TAG, "[$TAG] STREAM STAGE = SHA256_AND_GATE_VERIFIED: $actualSha")
 
             val piFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_MUTABLE
             } else {
                 android.app.PendingIntent.FLAG_UPDATE_CURRENT
             }
+            val resultIntent = Intent(context, InstallResultReceiver::class.java).apply {
+                action = InstallResultReceiver.ACTION_INSTALL_RESULT
+                putExtra(InstallResultReceiver.EXTRA_SESSION_ID, sessionId)
+            }
             val pendingIntent = android.app.PendingIntent.getBroadcast(
                 context,
                 sessionId,
-                Intent(action).setPackage(context.packageName),
+                resultIntent,
                 piFlags
             )
 

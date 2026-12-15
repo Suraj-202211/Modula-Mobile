@@ -233,6 +233,10 @@
                 android:resource="@xml/update_provider_paths" />
         </provider>
 
+        <receiver
+            android:name="com.modulamobile.updater.InstallResultReceiver"
+            android:exported="false" />
+
     </application>
     <queries>
         <package android:name="net.kdt.pojavlaunch.ffmpeg"/>

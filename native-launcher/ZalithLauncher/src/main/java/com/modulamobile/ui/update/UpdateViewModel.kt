@@ -14,6 +14,8 @@ import com.modulamobile.network.RemoteConfigManager
 import com.modulamobile.updater.ApkDownloader
 import com.modulamobile.updater.ApkInstaller
 import com.modulamobile.updater.DownloadPayload
+import com.modulamobile.updater.InstallResultBus
+import com.modulamobile.updater.InstallResultEvent
 import com.modulamobile.updater.OtaErrorCode
 import com.modulamobile.updater.PayloadSelector
 import com.modulamobile.updater.PendingInstallResult
@@ -86,6 +88,27 @@ class UpdateViewModel @Inject constructor(
                 }
             }
         }
+
+        // Observe live PackageInstaller results from InstallResultReceiver
+        viewModelScope.launch {
+            InstallResultBus.events.collect { event ->
+                when (event) {
+                    is InstallResultEvent.PendingUserAction -> {
+                        Log.d("OTA-INSTALL", "[OTA-INSTALL] Awaiting user confirmation for session ${event.sessionId}")
+                    }
+                    is InstallResultEvent.Success -> {
+                        Log.d("OTA-INSTALL", "[OTA-INSTALL] Live install success: versionCode=${event.installedVersionCode}")
+                        InstallResultBus.clearReplay()
+                        _state.value = UpdateState.Success(event.installedVersionCode)
+                    }
+                    is InstallResultEvent.Failed -> {
+                        Log.e("OTA-INSTALL", "[OTA-INSTALL] Live install failed: ${event.message}")
+                        InstallResultBus.clearReplay()
+                        _state.value = UpdateState.Failed(null, event.message, event.errorCode)
+                    }
+                }
+            }
+        }
     }
 
     fun checkSilently(force: Boolean = false) {
@@ -136,10 +159,15 @@ class UpdateViewModel @Inject constructor(
             lastCheckTime = System.currentTimeMillis()
             val info = checker.checkForUpdate()
             val currentVersion = UpdateChecker.getInstalledVersionCode(context)
-            _state.value = if (info != null && info.versionCode > currentVersion) {
-                UpdateState.Available(info)
+            if (info != null && info.versionCode > currentVersion) {
+                val payload = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    PayloadSelector.selectPayload(context, info)
+                }
+                _resolvedPayload.value = payload
+                _state.value = UpdateState.Available(info)
             } else {
-                UpdateState.UpToDate
+                _resolvedPayload.value = null
+                _state.value = UpdateState.UpToDate
             }
         }
     }
@@ -254,6 +282,7 @@ class UpdateViewModel @Inject constructor(
                     return@launch
                 }
 
+                var activePayload: DownloadPayload = initialPayload
                 val apkFile = try {
                     downloadWithPayload(info, initialPayload)
                 } catch (e: CancellationException) {
@@ -267,6 +296,7 @@ class UpdateViewModel @Inject constructor(
                             sha256 = info.apkSha256,
                             targetVersionCode = info.versionCode
                         )
+                        activePayload = fullApkPayload
                         downloadWithPayload(info, fullApkPayload)
                     } else {
                         // Do NOT silently download 200MB! Stop chain and show concise failure message.
@@ -275,6 +305,7 @@ class UpdateViewModel @Inject constructor(
                     }
                 }
 
+                _resolvedPayload.value = activePayload
                 _state.value = UpdateState.ReadyToInstall(info, apkFile)
 
             } catch (e: CancellationException) {
@@ -312,6 +343,10 @@ class UpdateViewModel @Inject constructor(
 
             dataStore.edit { it[targetVersionKey] = targetVersionCode }
             if (isStreamingPatch) {
+                val readyInfo = (_state.value as? UpdateState.ReadyToInstall)?.info
+                if (readyInfo != null) {
+                    _state.value = UpdateState.Installing(readyInfo)
+                }
                 try {
                     val sourceFile = File(context.applicationInfo.sourceDir)
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {

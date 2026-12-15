@@ -20,6 +20,46 @@ object ApkInstallGate {
     private const val TAG = "ApkInstallGate"
 
     /**
+     * Pre-commit verification gate for streaming bsdiff updates where no physical APK file exists.
+     */
+    fun verifyStreamingBeforeCommit(
+        context: Context,
+        expectedTargetSha256: String,
+        actualStagedSha256: String,
+        expectedVersionCode: Int,
+        allowlist: Set<String> = DistributionTrustPolicy.APPROVED_PRODUCTION_FINGERPRINTS
+    ): TrustDecision {
+        if (expectedTargetSha256.isBlank() || !actualStagedSha256.equals(expectedTargetSha256, ignoreCase = true)) {
+            return TrustDecision.Rejected(
+                TrustRejectionReason.APK_HASH_MISMATCH,
+                "Staged APK SHA-256 mismatch: expected=$expectedTargetSha256, actual=$actualStagedSha256"
+            )
+        }
+
+        val installedVersionCode = com.modulamobile.updater.UpdateChecker.getInstalledVersionCode(context)
+        if (expectedVersionCode <= installedVersionCode) {
+            return TrustDecision.Rejected(
+                TrustRejectionReason.DOWNGRADE_DETECTED,
+                "Target version $expectedVersionCode is not newer than installed $installedVersionCode"
+            )
+        }
+
+        val installedSignatures = getInstalledAppSignatures(context, context.packageManager)
+        val installedFingerprints = installedSignatures.map { computeSha256(it.toByteArray()) }
+        val signerDecision = DistributionTrustPolicy.evaluateApkSignerTrust(
+            archiveFingerprints = installedFingerprints,
+            installedFingerprints = installedFingerprints,
+            allowlist = allowlist
+        )
+        if (signerDecision is TrustDecision.Rejected) {
+            Log.e(TAG, "SECURITY REJECTION at streaming pre-commit gate: ${signerDecision.reason} - ${signerDecision.details}")
+            return signerDecision
+        }
+
+        return TrustDecision.Approved
+    }
+
+    /**
      * Authoritative pre-installation verification gate.
      *
      * @param context Application context.
