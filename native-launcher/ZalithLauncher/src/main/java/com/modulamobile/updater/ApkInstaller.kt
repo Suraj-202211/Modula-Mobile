@@ -199,18 +199,21 @@ class ApkInstaller @Inject constructor(
         Log.d(TAG, "[$TAG] INSTALL STAGE = BEGIN: path=${apkFile.absolutePath}, size=$fileSize bytes, targetCode=$targetVersionCode, targetName=$targetVersionName")
 
         if (apkFile.name.endsWith(".patch", ignoreCase = true)) {
-            Log.e(TAG, "[$TAG] INSTALL STAGE = REJECTED: Cannot install a delta .patch file (${apkFile.name}). Only verified reconstructed APK files are installable.")
-            return
+            val msg = "Cannot install a delta .patch file (${apkFile.name}). Only verified reconstructed APK files are installable."
+            Log.e(TAG, "[$TAG] INSTALL STAGE = REJECTED: $msg")
+            throw IllegalArgumentException(msg)
         }
 
         if (!apkFile.name.endsWith(".apk", ignoreCase = true)) {
-            Log.e(TAG, "[$TAG] INSTALL STAGE = REJECTED: Target file is not an APK: ${apkFile.name}")
-            return
+            val msg = "Target file is not an APK: ${apkFile.name}"
+            Log.e(TAG, "[$TAG] INSTALL STAGE = REJECTED: $msg")
+            throw IllegalArgumentException(msg)
         }
 
         if (!apkFile.isFile || !apkFile.canRead() || fileSize <= 0L) {
-            Log.e(TAG, "[$TAG] INSTALL STAGE = REJECTED: APK file missing, empty, or unreadable: ${apkFile.absolutePath}")
-            return
+            val msg = "APK file missing, empty, or unreadable: ${apkFile.absolutePath}"
+            Log.e(TAG, "[$TAG] INSTALL STAGE = REJECTED: $msg")
+            throw java.io.IOException(msg)
         }
 
         // Validate package metadata if feasible
@@ -233,8 +236,9 @@ class ApkInstaller @Inject constructor(
         Log.d(TAG, "[$TAG] INSTALL STAGE = METADATA: filePackage=$filePackageName, fileCode=$fileVersionCode, targetCode=$targetVersionCode")
 
         if (targetVersionCode > 0 && archiveInfo != null && fileVersionCode != targetVersionCode) {
-            Log.e(TAG, "[$TAG] INSTALL STAGE = REJECTED: APK metadata mismatch: target=$targetVersionCode, file=$fileVersionCode")
-            return
+            val msg = "APK metadata mismatch: target=$targetVersionCode, file=$fileVersionCode"
+            Log.e(TAG, "[$TAG] INSTALL STAGE = REJECTED: $msg")
+            throw SecurityException(msg)
         }
 
         // Persist pending-install state (unchanged)
@@ -369,9 +373,15 @@ class ApkInstaller @Inject constructor(
             } finally {
                 try { pipeRead.close() } catch (_: Exception) {}
                 try { pipeWrite.close() } catch (_: Exception) {}
-                try {
-                    producer.join()
-                } catch (_: InterruptedException) {
+                var wasInterrupted = false
+                while (producer.isAlive) {
+                    try {
+                        producer.join(5_000L)
+                    } catch (_: InterruptedException) {
+                        wasInterrupted = true
+                    }
+                }
+                if (wasInterrupted) {
                     Thread.currentThread().interrupt()
                 }
             }
@@ -446,14 +456,28 @@ class ApkInstaller @Inject constructor(
         }
 
         val targetVersionName = prefs.getString(KEY_PENDING_VERSION_NAME, "") ?: ""
+        val pendingStatus = prefs.getString(InstallResultReceiver.KEY_PENDING_STATUS, null)
+        val pendingSessionId = prefs.getInt(InstallResultReceiver.KEY_PENDING_SESSION_ID, -1)
         val installedVersionCode = UpdateChecker.getInstalledVersionCode(context)
         val installedVersionName = UpdateChecker.getInstalledVersionName(context)
 
-        Log.d(TAG, "[$TAG] Checking pending install: targetCode=$targetVersionCode, installedCode=$installedVersionCode")
+        Log.d(TAG, "[$TAG] Checking pending install: targetCode=$targetVersionCode, installedCode=$installedVersionCode, status=$pendingStatus")
+
+        if (pendingStatus == "PENDING_USER_ACTION" && installedVersionCode < targetVersionCode && pendingSessionId > 0) {
+            val sessionStillActive = try {
+                context.packageManager.packageInstaller.mySessions.any { it.sessionId == pendingSessionId }
+            } catch (_: Exception) {
+                false
+            }
+            if (sessionStillActive) {
+                Log.d(TAG, "[$TAG] Session $pendingSessionId still awaiting user action; keeping pending state")
+                return PendingInstallResult.None
+            }
+        }
 
         // Clear pending install state
         val pendingApkPath = prefs.getString(KEY_PENDING_APK_PATH, null)
-        prefs.edit().clear().apply()
+        prefs.edit().clear().commit()
 
         return if (installedVersionCode >= targetVersionCode) {
             Log.d(TAG, "[$TAG] Installation SUCCESS detected: installed $installedVersionCode >= target $targetVersionCode")

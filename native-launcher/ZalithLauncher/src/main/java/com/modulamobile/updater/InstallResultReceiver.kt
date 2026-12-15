@@ -54,8 +54,8 @@ class InstallResultReceiver : BroadcastReceiver() {
         val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val expectedSessionId = prefs.getInt(KEY_PENDING_SESSION_ID, -1)
-        if (expectedSessionId > 0 && sessionId > 0 && sessionId != expectedSessionId) {
-            Log.w(TAG, "[$TAG] Ignoring result for stale sessionId=$sessionId (expected=$expectedSessionId)")
+        if (expectedSessionId <= 0 || sessionId <= 0 || sessionId != expectedSessionId) {
+            Log.w(TAG, "[$TAG] Ignoring result for invalid/stale sessionId=$sessionId (expected=$expectedSessionId)")
             return
         }
 
