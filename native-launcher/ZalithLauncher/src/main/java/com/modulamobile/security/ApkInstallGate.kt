@@ -20,12 +20,40 @@ object ApkInstallGate {
     private const val TAG = "ApkInstallGate"
 
     /**
+     * Extracts X.509 signing certificate SHA-256 fingerprints from an APK InputStream
+     * (e.g. PackageInstaller.Session.openRead()) without writing a temporary APK file.
+     */
+    fun extractSignerFingerprintsFromStream(apkStream: java.io.InputStream): List<String> {
+        val fingerprints = mutableListOf<String>()
+        java.util.zip.ZipInputStream(java.io.BufferedInputStream(apkStream)).use { zis ->
+            var entry = zis.nextEntry
+            while (entry != null) {
+                val name = entry.name.uppercase(java.util.Locale.US)
+                if (!entry.isDirectory && name.startsWith("META-INF/") &&
+                    (name.endsWith(".RSA") || name.endsWith(".DSA") || name.endsWith(".EC"))
+                ) {
+                    val certBytes = zis.readBytes()
+                    val certFactory = java.security.cert.CertificateFactory.getInstance("X.509")
+                    val certs = certFactory.generateCertificates(java.io.ByteArrayInputStream(certBytes))
+                    for (cert in certs) {
+                        fingerprints.add(computeSha256(cert.encoded))
+                    }
+                }
+                zis.closeEntry()
+                entry = zis.nextEntry
+            }
+        }
+        return fingerprints.distinct()
+    }
+
+    /**
      * Pre-commit verification gate for streaming bsdiff updates where no physical APK file exists.
      */
     fun verifyStreamingBeforeCommit(
         context: Context,
         expectedTargetSha256: String,
         actualStagedSha256: String,
+        stagedArchiveFingerprints: List<String>,
         expectedVersionCode: Int,
         allowlist: Set<String> = DistributionTrustPolicy.APPROVED_PRODUCTION_FINGERPRINTS
     ): TrustDecision {
@@ -33,6 +61,13 @@ object ApkInstallGate {
             return TrustDecision.Rejected(
                 TrustRejectionReason.APK_HASH_MISMATCH,
                 "Staged APK SHA-256 mismatch: expected=$expectedTargetSha256, actual=$actualStagedSha256"
+            )
+        }
+
+        if (stagedArchiveFingerprints.isEmpty()) {
+            return TrustDecision.Rejected(
+                TrustRejectionReason.INVALID_FINGERPRINT,
+                "No signing certificates found in staged APK stream."
             )
         }
 
@@ -47,7 +82,7 @@ object ApkInstallGate {
         val installedSignatures = getInstalledAppSignatures(context, context.packageManager)
         val installedFingerprints = installedSignatures.map { computeSha256(it.toByteArray()) }
         val signerDecision = DistributionTrustPolicy.evaluateApkSignerTrust(
-            archiveFingerprints = installedFingerprints,
+            archiveFingerprints = stagedArchiveFingerprints,
             installedFingerprints = installedFingerprints,
             allowlist = allowlist
         )

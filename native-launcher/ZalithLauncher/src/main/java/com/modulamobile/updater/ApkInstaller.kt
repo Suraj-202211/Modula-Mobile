@@ -414,10 +414,14 @@ class ApkInstaller @Inject constructor(
                 }
             }
             val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
+            val stagedFingerprints = session.openRead("base.apk").use { stagedCertStream ->
+                com.modulamobile.security.ApkInstallGate.extractSignerFingerprintsFromStream(stagedCertStream)
+            }
             val gateDecision = com.modulamobile.security.ApkInstallGate.verifyStreamingBeforeCommit(
                 context = context,
                 expectedTargetSha256 = expectedTargetSha256,
                 actualStagedSha256 = actualSha,
+                stagedArchiveFingerprints = stagedFingerprints,
                 expectedVersionCode = targetVersionCode
             )
             if (gateDecision is com.modulamobile.security.TrustDecision.Rejected) {
