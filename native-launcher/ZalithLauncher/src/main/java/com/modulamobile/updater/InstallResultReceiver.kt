@@ -72,11 +72,12 @@ class InstallResultReceiver : BroadcastReceiver() {
                         context.startActivity(confirmIntent)
                     } catch (e: Exception) {
                         Log.e(TAG, "[$TAG] Failed to launch user confirmation: ${e.message}")
-                        clearPendingPrefs(context)
+                        val errMsg = "Unable to open Android installer confirmation: ${e.message}"
+                        persistResult(context, sessionId, "FAILED", OtaErrorCode.INSTALL_FAILED, errMsg)
                         InstallResultBus.emit(
                             InstallResultEvent.Failed(
                                 OtaErrorCode.INSTALL_FAILED,
-                                "Unable to open Android installer confirmation: ${e.message}"
+                                errMsg
                             )
                         )
                     }

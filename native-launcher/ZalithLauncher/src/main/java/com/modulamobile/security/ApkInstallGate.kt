@@ -59,13 +59,20 @@ object ApkInstallGate {
 
             override fun getByteBuffer(offset: Long, size: Int): java.nio.ByteBuffer {
                 val out = java.nio.ByteBuffer.allocate(size)
-                feed(offset, size.toLong(), com.android.apksig.util.DataSinks.asDataSink(out))
+                copyTo(offset, size, out)
                 out.flip()
                 return out
             }
 
-            override fun copyTo(offset: Long, size: Long, dest: java.nio.ByteBuffer) {
-                feed(offset, size, com.android.apksig.util.DataSinks.asDataSink(dest))
+            override fun copyTo(offset: Long, size: Int, dest: java.nio.ByteBuffer) {
+                feed(offset, size.toLong(), object : com.android.apksig.util.DataSink {
+                    override fun consume(buf: ByteArray, off: Int, len: Int) {
+                        dest.put(buf, off, len)
+                    }
+                    override fun consume(buf: java.nio.ByteBuffer) {
+                        dest.put(buf)
+                    }
+                })
             }
 
             override fun slice(offset: Long, size: Long): com.android.apksig.util.DataSource {
@@ -77,7 +84,7 @@ object ApkInstallGate {
                     }
                     override fun getByteBuffer(subOffset: Long, subSize: Int): java.nio.ByteBuffer =
                         outer.getByteBuffer(offset + subOffset, subSize)
-                    override fun copyTo(subOffset: Long, subSize: Long, dest: java.nio.ByteBuffer) {
+                    override fun copyTo(subOffset: Long, subSize: Int, dest: java.nio.ByteBuffer) {
                         outer.copyTo(offset + subOffset, subSize, dest)
                     }
                     override fun slice(subOffset: Long, subSize: Long): com.android.apksig.util.DataSource =
@@ -149,7 +156,7 @@ object ApkInstallGate {
         val installedVersionCode = com.modulamobile.updater.UpdateChecker.getInstalledVersionCode(context)
         if (expectedVersionCode <= installedVersionCode) {
             return TrustDecision.Rejected(
-                TrustRejectionReason.DOWNGRADE_DETECTED,
+                TrustRejectionReason.VERSION_ROLLBACK,
                 "Target version $expectedVersionCode is not newer than installed $installedVersionCode"
             )
         }
@@ -166,7 +173,7 @@ object ApkInstallGate {
             return signerDecision
         }
 
-        return TrustDecision.Approved
+        return signerDecision
     }
 
     /**
@@ -278,7 +285,7 @@ object ApkInstallGate {
         }
 
         Log.d(TAG, "Pre-installation trust audit APPROVED for APK: ${apkFile.name} (versionCode=$archiveVersionCode)")
-        return TrustDecision.Approved(
+        return signerDecision(
             signerFingerprint = archiveFingerprints.first(),
             details = "APK verified by pre-installation trust gate: signer valid, package bound, version monotonic."
         )
