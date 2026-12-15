@@ -235,7 +235,13 @@ class ApkInstaller @Inject constructor(
         } else -1
         Log.d(TAG, "[$TAG] INSTALL STAGE = METADATA: filePackage=$filePackageName, fileCode=$fileVersionCode, targetCode=$targetVersionCode")
 
-        if (targetVersionCode > 0 && archiveInfo != null && fileVersionCode != targetVersionCode) {
+        if (filePackageName != context.packageName) {
+            val msg = "APK package mismatch: expected=${context.packageName}, actual=$filePackageName"
+            Log.e(TAG, "[$TAG] INSTALL STAGE = REJECTED: $msg")
+            throw SecurityException(msg)
+        }
+
+        if (targetVersionCode > 0 && fileVersionCode != targetVersionCode) {
             val msg = "APK metadata mismatch: target=$targetVersionCode, file=$fileVersionCode"
             Log.e(TAG, "[$TAG] INSTALL STAGE = REJECTED: $msg")
             throw SecurityException(msg)
@@ -475,13 +481,27 @@ class ApkInstaller @Inject constructor(
             }
         }
 
-        // Clear pending install state
+        // Clear only OTA transaction keys
         val pendingApkPath = prefs.getString(KEY_PENDING_APK_PATH, null)
-        prefs.edit().clear().commit()
+        prefs.edit()
+            .remove(KEY_PENDING_VERSION_CODE)
+            .remove(KEY_PENDING_VERSION_NAME)
+            .remove(KEY_PENDING_APK_PATH)
+            .remove(InstallResultReceiver.KEY_PENDING_SESSION_ID)
+            .remove(InstallResultReceiver.KEY_PENDING_STATUS)
+            .remove(InstallResultReceiver.KEY_PENDING_ERROR_CODE)
+            .remove(InstallResultReceiver.KEY_PENDING_MESSAGE)
+            .commit()
 
         if (pendingStatus == "FAILED") {
             Log.d(TAG, "[$TAG] Persisted terminal FAILED status detected for target $targetVersionCode")
             return PendingInstallResult.Failed(targetVersionCode, installedVersionCode)
+        }
+
+        if (pendingStatus == "SUCCESS" && installedVersionCode >= targetVersionCode) {
+            Log.d(TAG, "[$TAG] Persisted terminal SUCCESS verified: installed $installedVersionCode >= target $targetVersionCode")
+            cleanupUpdatesDir(pendingApkPath)
+            return PendingInstallResult.Success(installedVersionCode, installedVersionName)
         }
 
         return if (installedVersionCode >= targetVersionCode) {
