@@ -222,7 +222,7 @@ class ApkInstaller @Inject constructor(
         } catch (e: Exception) {
             Log.w(TAG, "[$TAG] Failed reading packageArchiveInfo: ${e.message}")
             null
-        }
+        } ?: throw SecurityException("Failed to parse APK metadata for ${apkFile.name}")
 
         val filePackageName = archiveInfo?.packageName.orEmpty()
         val fileVersionCode = if (archiveInfo != null) {
@@ -478,6 +478,11 @@ class ApkInstaller @Inject constructor(
         // Clear pending install state
         val pendingApkPath = prefs.getString(KEY_PENDING_APK_PATH, null)
         prefs.edit().clear().commit()
+
+        if (pendingStatus == "FAILED") {
+            Log.d(TAG, "[$TAG] Persisted terminal FAILED status detected for target $targetVersionCode")
+            return PendingInstallResult.Failed(targetVersionCode, installedVersionCode)
+        }
 
         return if (installedVersionCode >= targetVersionCode) {
             Log.d(TAG, "[$TAG] Installation SUCCESS detected: installed $installedVersionCode >= target $targetVersionCode")
