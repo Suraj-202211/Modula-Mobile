@@ -34,7 +34,12 @@ class InstallResultReceiver : BroadcastReceiver() {
         const val TAG = "OTA-INSTALL"
         const val ACTION_INSTALL_RESULT = "com.modulamobile.updater.ACTION_INSTALL_RESULT"
         const val EXTRA_SESSION_ID = "extra_session_id"
-        private const val PREFS_NAME = "modula_ota_install_prefs"
+        private const val PREFS_NAME = "modula_installer_state"
+        private const val KEY_PENDING_VERSION_CODE = "pending_version_code"
+        private const val KEY_PENDING_SESSION_ID = "pending_session_id"
+        private const val KEY_PENDING_STATUS = "pending_install_status"
+        private const val KEY_PENDING_ERROR_CODE = "pending_install_error_code"
+        private const val KEY_PENDING_MESSAGE = "pending_install_message"
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -73,48 +78,56 @@ class InstallResultReceiver : BroadcastReceiver() {
 
             PackageInstaller.STATUS_SUCCESS -> {
                 val installedCode = UpdateChecker.getInstalledVersionCode(context)
-                Log.d(TAG, "[$TAG] STATUS_SUCCESS: sessionId=$sessionId, installedCode=$installedCode")
-                clearPendingPrefs(context)
-                InstallResultBus.emit(InstallResultEvent.Success(installedCode))
+                val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                val targetCode = prefs.getInt(KEY_PENDING_VERSION_CODE, 0)
+                if (targetCode > 0 && installedCode < targetCode) {
+                    Log.e(TAG, "[$TAG] STATUS_SUCCESS but installedCode ($installedCode) < targetCode ($targetCode)")
+                    val msg = "Installer reported success, but installed version ($installedCode) is below target ($targetCode)."
+                    persistResult(context, sessionId, "FAILED", OtaErrorCode.INSTALL_FAILED, msg)
+                    InstallResultBus.emit(InstallResultEvent.Failed(OtaErrorCode.INSTALL_FAILED, msg))
+                } else {
+                    Log.d(TAG, "[$TAG] STATUS_SUCCESS: sessionId=$sessionId, installedCode=$installedCode")
+                    persistResult(context, sessionId, "SUCCESS", null, null)
+                    InstallResultBus.emit(InstallResultEvent.Success(installedCode))
+                }
             }
 
             PackageInstaller.STATUS_FAILURE_ABORTED -> {
                 Log.w(TAG, "[$TAG] STATUS_FAILURE_ABORTED: sessionId=$sessionId, msg=$message")
-                clearPendingPrefs(context)
-                InstallResultBus.emit(
-                    InstallResultEvent.Failed(
-                        OtaErrorCode.INSTALL_FAILED,
-                        "Installation cancelled by user."
-                    )
-                )
+                val msg = "Installation cancelled by user."
+                persistResult(context, sessionId, "FAILED", OtaErrorCode.INSTALL_FAILED, msg)
+                InstallResultBus.emit(InstallResultEvent.Failed(OtaErrorCode.INSTALL_FAILED, msg))
             }
 
             PackageInstaller.STATUS_FAILURE_STORAGE -> {
                 Log.e(TAG, "[$TAG] STATUS_FAILURE_STORAGE: sessionId=$sessionId, msg=$message")
-                clearPendingPrefs(context)
-                InstallResultBus.emit(
-                    InstallResultEvent.Failed(
-                        OtaErrorCode.INSUFFICIENT_STORAGE,
-                        "Not enough internal storage to complete installation."
-                    )
-                )
+                val msg = "Not enough internal storage to complete installation."
+                persistResult(context, sessionId, "FAILED", OtaErrorCode.INSUFFICIENT_STORAGE, msg)
+                InstallResultBus.emit(InstallResultEvent.Failed(OtaErrorCode.INSUFFICIENT_STORAGE, msg))
             }
 
             else -> {
                 Log.e(TAG, "[$TAG] INSTALL_FAILED: sessionId=$sessionId, status=$status, msg=$message")
-                clearPendingPrefs(context)
                 val detail = message?.takeIf { it.isNotBlank() } ?: "Installation failed (status $status)."
-                InstallResultBus.emit(
-                    InstallResultEvent.Failed(OtaErrorCode.INSTALL_FAILED, detail)
-                )
+                persistResult(context, sessionId, "FAILED", OtaErrorCode.INSTALL_FAILED, detail)
+                InstallResultBus.emit(InstallResultEvent.Failed(OtaErrorCode.INSTALL_FAILED, detail))
             }
         }
     }
 
-    private fun clearPendingPrefs(context: Context) {
+    private fun persistResult(
+        context: Context,
+        sessionId: Int,
+        status: String,
+        errorCode: OtaErrorCode?,
+        message: String?
+    ) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
-            .clear()
+            .putInt(KEY_PENDING_SESSION_ID, sessionId)
+            .putString(KEY_PENDING_STATUS, status)
+            .putString(KEY_PENDING_ERROR_CODE, errorCode?.name)
+            .putString(KEY_PENDING_MESSAGE, message)
             .apply()
     }
 }

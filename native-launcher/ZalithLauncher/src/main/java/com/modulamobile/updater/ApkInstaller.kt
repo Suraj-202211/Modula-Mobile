@@ -415,6 +415,9 @@ class ApkInstaller @Inject constructor(
                 }
             }
 
+            if (producer.isAlive) {
+                throw java.io.IOException("Streaming bsdiff producer did not terminate within timeout")
+            }
             if (consumerError != null) {
                 throw consumerError
             }

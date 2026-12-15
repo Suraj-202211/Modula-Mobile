@@ -342,11 +342,11 @@ class UpdateViewModel @Inject constructor(
             }
 
             dataStore.edit { it[targetVersionKey] = targetVersionCode }
+            val readyInfo = (_state.value as? UpdateState.ReadyToInstall)?.info
+            if (readyInfo != null) {
+                _state.value = UpdateState.Installing(readyInfo)
+            }
             if (isStreamingPatch) {
-                val readyInfo = (_state.value as? UpdateState.ReadyToInstall)?.info
-                if (readyInfo != null) {
-                    _state.value = UpdateState.Installing(readyInfo)
-                }
                 try {
                     val sourceFile = File(context.applicationInfo.sourceDir)
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
