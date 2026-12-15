@@ -403,7 +403,8 @@ class ApkInstaller @Inject constructor(
             }
             Log.d(TAG, "[$TAG] STREAM STAGE = SESSION_WRITTEN: sessionId=$sessionId")
 
-            // Verify staged APK SHA-256 via session.openRead() before commit
+            // Verify staged APK SHA-256 and v1/v2/v3 signature via session.openRead() before commit
+            var stagedBytes = 0L
             val digest = java.security.MessageDigest.getInstance("SHA-256")
             session.openRead("base.apk").use { stagedIn ->
                 val buf = ByteArray(64 * 1024)
@@ -411,12 +412,14 @@ class ApkInstaller @Inject constructor(
                     val n = stagedIn.read(buf)
                     if (n <= 0) break
                     digest.update(buf, 0, n)
+                    stagedBytes += n
                 }
             }
             val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
-            val stagedFingerprints = session.openRead("base.apk").use { stagedCertStream ->
-                com.modulamobile.security.ApkInstallGate.extractSignerFingerprintsFromStream(stagedCertStream)
-            }
+            val stagedFingerprints = com.modulamobile.security.ApkInstallGate.verifyStagedSessionSignatures(
+                session = session,
+                apkSizeBytes = stagedBytes
+            )
             val gateDecision = com.modulamobile.security.ApkInstallGate.verifyStreamingBeforeCommit(
                 context = context,
                 expectedTargetSha256 = expectedTargetSha256,

@@ -336,6 +336,7 @@ dependencies {
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation("androidx.datastore:datastore-preferences:1.1.1")
+    implementation("com.android.tools.build:apksig:8.7.3")
     implementation("com.microsoft.identity.client:msal:5.3.0") {
         exclude(group = "com.microsoft.device.display")
     }

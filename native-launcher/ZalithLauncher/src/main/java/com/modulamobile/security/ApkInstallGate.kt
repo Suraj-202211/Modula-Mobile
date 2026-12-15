@@ -20,6 +20,81 @@ object ApkInstallGate {
     private const val TAG = "ApkInstallGate"
 
     /**
+     * Verifies APK Signature Scheme v1/v2/v3 on a staged PackageInstaller.Session
+     * using Android's official apksig ApkVerifier without creating a temporary APK file.
+     *
+     * @return List of SHA-256 fingerprints of the verified signing certificates.
+     */
+    fun verifyStagedSessionSignatures(
+        session: android.content.pm.PackageInstaller.Session,
+        apkSizeBytes: Long
+    ): List<String> {
+        val dataSource = object : com.android.apksig.util.DataSource {
+            override fun size(): Long = apkSizeBytes
+
+            override fun feed(offset: Long, size: Long, sink: com.android.apksig.util.DataSink) {
+                if (size <= 0L) return
+                session.openRead("base.apk").use { raw ->
+                    var remainingToSkip = offset
+                    while (remainingToSkip > 0L) {
+                        val skipped = raw.skip(remainingToSkip)
+                        if (skipped <= 0L) {
+                            if (raw.read() == -1) throw java.io.EOFException("Unexpected EOF while skipping to $offset")
+                            remainingToSkip--
+                        } else {
+                            remainingToSkip -= skipped
+                        }
+                    }
+                    val buf = ByteArray(64 * 1024)
+                    var remaining = size
+                    while (remaining > 0L) {
+                        val toRead = minOf(buf.size.toLong(), remaining).toInt()
+                        val read = raw.read(buf, 0, toRead)
+                        if (read == -1) throw java.io.EOFException("Unexpected EOF at offset ${offset + (size - remaining)}")
+                        sink.consume(buf, 0, read)
+                        remaining -= read
+                    }
+                }
+            }
+
+            override fun getByteBuffer(offset: Long, size: Int): java.nio.ByteBuffer {
+                val out = java.nio.ByteBuffer.allocate(size)
+                feed(offset, size.toLong(), com.android.apksig.util.DataSinks.asDataSink(out))
+                out.flip()
+                return out
+            }
+
+            override fun copyTo(offset: Long, size: Long, dest: java.nio.ByteBuffer) {
+                feed(offset, size, com.android.apksig.util.DataSinks.asDataSink(dest))
+            }
+
+            override fun slice(offset: Long, size: Long): com.android.apksig.util.DataSource {
+                val outer = this
+                return object : com.android.apksig.util.DataSource {
+                    override fun size(): Long = size
+                    override fun feed(subOffset: Long, subSize: Long, sink: com.android.apksig.util.DataSink) {
+                        outer.feed(offset + subOffset, subSize, sink)
+                    }
+                    override fun getByteBuffer(subOffset: Long, subSize: Int): java.nio.ByteBuffer =
+                        outer.getByteBuffer(offset + subOffset, subSize)
+                    override fun copyTo(subOffset: Long, subSize: Long, dest: java.nio.ByteBuffer) {
+                        outer.copyTo(offset + subOffset, subSize, dest)
+                    }
+                    override fun slice(subOffset: Long, subSize: Long): com.android.apksig.util.DataSource =
+                        outer.slice(offset + subOffset, subSize)
+                }
+            }
+        }
+
+        val result = com.android.apksig.ApkVerifier.Builder(dataSource).build().verify()
+        if (!result.isVerified) {
+            val errors = result.errors.joinToString("; ") { it.toString() }
+            throw SecurityException("Staged APK failed v1/v2/v3 signature verification: $errors")
+        }
+        return result.signerCertificates.map { computeSha256(it.encoded) }.distinct()
+    }
+
+    /**
      * Extracts X.509 signing certificate SHA-256 fingerprints from an APK InputStream
      * (e.g. PackageInstaller.Session.openRead()) without writing a temporary APK file.
      */
