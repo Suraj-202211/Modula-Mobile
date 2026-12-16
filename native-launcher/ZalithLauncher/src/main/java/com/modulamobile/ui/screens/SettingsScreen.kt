@@ -20,6 +20,7 @@ import androidx.compose.material.icons.rounded.*
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.modulamobile.ui.settings.SettingsViewModel
 import com.modulamobile.ui.theme.*
+import com.modulamobile.ui.update.toDiscoveryStatus
 import com.movtery.zalithlauncher.setting.AllSettings
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
@@ -70,6 +71,10 @@ fun SettingsScreen(
     
     val context = androidx.compose.ui.platform.LocalContext.current
     val updateViewModel: com.modulamobile.ui.update.UpdateViewModel = androidx.hilt.navigation.compose.hiltViewModel(context as androidx.activity.ComponentActivity)
+    val updateState by updateViewModel.state.collectAsState()
+    val updateDiscoveryStatus = remember(updateState) {
+        updateState.toDiscoveryStatus(BuildConfig.VERSION_NAME)
+    }
     val scope = rememberCoroutineScope()
 
     var isExporting by remember { mutableStateOf(false) }
@@ -607,10 +612,22 @@ fun SettingsScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     GlassGhostButton("CLEAR GAME CACHE", onClick = { showCacheDialog = true }, modifier = Modifier.fillMaxWidth())
                     GlassGhostButton("RESET SETTINGS TO DEFAULT", onClick = { showResetDialog = true }, modifier = Modifier.fillMaxWidth())
-                    GlassButton("CHECK FOR UPDATES", onClick = {
-                        android.widget.Toast.makeText(context, "Checking for updates...", android.widget.Toast.LENGTH_SHORT).show()
-                        updateViewModel.checkSilently(force = true)
-                    }, modifier = Modifier.fillMaxWidth())
+                    GlassButton(
+                        text = if (updateDiscoveryStatus.isChecking) "CHECKING FOR UPDATES..." else "CHECK FOR UPDATES",
+                        onClick = { updateViewModel.checkManually() },
+                        enabled = !updateDiscoveryStatus.isChecking,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text(
+                        text = updateDiscoveryStatus.text,
+                        style = ModulaTypography.labelSmall,
+                        color = when {
+                            updateDiscoveryStatus.isError -> Color(0xFFFF6B6B)
+                            updateDiscoveryStatus.isUpdateAvailable -> ModulaGold
+                            else -> TextMuted
+                        },
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    )
                     GlassGhostButton("LOGOUT SESSION", onClick = { showLogoutDialog = true }, modifier = Modifier.fillMaxWidth())
                 }
             }

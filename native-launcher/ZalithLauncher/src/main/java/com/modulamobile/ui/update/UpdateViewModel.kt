@@ -19,6 +19,7 @@ import com.modulamobile.updater.InstallResultEvent
 import com.modulamobile.updater.OtaErrorCode
 import com.modulamobile.updater.PayloadSelector
 import com.modulamobile.updater.PendingInstallResult
+import com.modulamobile.updater.UpdateCheckResult
 import com.modulamobile.updater.UpdateChecker
 import com.modulamobile.updater.UpdateConfig
 import com.modulamobile.updater.UpdateInfo
@@ -26,14 +27,20 @@ import com.modulamobile.updater.UpdateState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import java.io.File
 import javax.inject.Inject
+import kotlin.coroutines.coroutineContext
 
 @HiltViewModel
 class UpdateViewModel @Inject constructor(
@@ -55,6 +62,7 @@ class UpdateViewModel @Inject constructor(
     val resolvedPayload: StateFlow<DownloadPayload?> = _resolvedPayload.asStateFlow()
 
     private var downloadJob: Job? = null
+    private var checkJob: Job? = null
     private var lastCheckTime = 0L
 
     val remoteConfig: StateFlow<RemoteConfig> = remoteConfigManager.config
@@ -111,63 +119,131 @@ class UpdateViewModel @Inject constructor(
         }
     }
 
-    fun checkSilently(force: Boolean = false) {
-        viewModelScope.launch {
-            val now = System.currentTimeMillis()
-            if (!force && now - lastCheckTime < 10 * 60 * 1000L) {
-                return@launch
-            }
-            lastCheckTime = now
+    private fun isActiveTransferState(state: UpdateState): Boolean =
+        state is UpdateState.Downloading ||
+            state is UpdateState.Processing ||
+            state is UpdateState.Applying ||
+            state is UpdateState.Verifying ||
+            state is UpdateState.ReadyToInstall ||
+            state is UpdateState.Installing
 
-            try {
-                remoteConfigManager.fetchConfig()
-            } catch (_: Exception) {}
+    fun checkSilently(force: Boolean = false) {
+        if (isActiveTransferState(_state.value)) return
+        val now = System.currentTimeMillis()
+        if (!force && (checkJob?.isActive == true || now - lastCheckTime < 10 * 60 * 1000L)) {
+            return
+        }
+        if (force) {
+            checkJob?.cancel()
+        }
+        val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
+            performUpdateCheck(isManual = false)
+        }
+        checkJob = job
+        job.start()
+    }
+
+    fun checkManually() {
+        if (isActiveTransferState(_state.value)) return
+        checkJob?.cancel()
+        _state.value = UpdateState.Checking
+        _isBannerDismissed.value = false
+        val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
+            performUpdateCheck(isManual = true)
+        }
+        checkJob = job
+        job.start()
+    }
+
+    private suspend fun performUpdateCheck(isManual: Boolean) {
+        try {
+            if (!isManual) {
+                try {
+                    remoteConfigManager.fetchConfig()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {}
+            }
 
             try {
                 // Clear any legacy skip setting
                 dataStore.edit { prefs ->
                     prefs.remove(intPreferencesKey("skipped_version"))
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {}
 
-                val info = checker.checkForUpdate()
+            val result = withTimeout(UpdateChecker.DEFAULT_CHECK_TIMEOUT_MS + 5_000L) {
+                checker.checkForUpdate()
+            }
+            lastCheckTime = System.currentTimeMillis()
 
-                if (info != null) {
-                    val currentVersion = UpdateChecker.getInstalledVersionCode(context)
-                    if (info.versionCode > currentVersion) {
-                        val payload = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                            PayloadSelector.selectPayload(context, info)
-                        }
-                        _resolvedPayload.value = payload
-                        _isBannerDismissed.value = false
-                        _state.value = UpdateState.Available(info)
-                    } else {
-                        // Already up to date, ensure no update banner is shown
+            when (result) {
+                is UpdateCheckResult.UpdateAvailable -> {
+                    val payload = withContext(Dispatchers.IO) {
+                        PayloadSelector.selectPayload(context, result.info)
+                    }
+                    _resolvedPayload.value = payload
+                    _isBannerDismissed.value = false
+                    _state.value = UpdateState.Available(result.info)
+                }
+                is UpdateCheckResult.UpToDate -> {
+                    _resolvedPayload.value = null
+                    _state.value = UpdateState.UpToDate
+                }
+                is UpdateCheckResult.NetworkError,
+                is UpdateCheckResult.HttpError,
+                is UpdateCheckResult.InvalidMetadata -> {
+                    val (message, errorCode) = mapCheckError(result)
+                    Log.w("OTA", "[OTA] Update discovery failed (manual=$isManual, code=$errorCode): $message")
+                    if (isManual || _state.value !is UpdateState.Available) {
                         _resolvedPayload.value = null
-                        _state.value = UpdateState.UpToDate
+                        _state.value = UpdateState.CheckFailed(
+                            message = message,
+                            errorCode = errorCode,
+                            isManual = isManual
+                        )
                     }
                 }
-            } catch (e: Exception) {
-                Log.d("OTA", "[OTA] Silent update check error: ${e.message}")
+            }
+        } catch (e: TimeoutCancellationException) {
+            Log.w("OTA", "[OTA] Update check timed out (manual=$isManual)")
+            if (isManual || _state.value !is UpdateState.Available) {
+                _resolvedPayload.value = null
+                _state.value = UpdateState.CheckFailed(
+                    message = "Update check timed out. Check your internet connection and try again.",
+                    errorCode = OtaErrorCode.NO_NETWORK,
+                    isManual = isManual
+                )
+            }
+        } catch (e: CancellationException) {
+            Log.d("OTA", "[OTA] Update check cancelled (manual=$isManual)")
+            if (checkJob === coroutineContext[Job] && _state.value is UpdateState.Checking) {
+                _state.value = UpdateState.Idle
+            }
+            throw e
+        } catch (e: Exception) {
+            Log.e("OTA", "[OTA] Unexpected update check error (manual=$isManual): ${e.message}", e)
+            if (isManual || _state.value !is UpdateState.Available) {
+                _resolvedPayload.value = null
+                _state.value = UpdateState.CheckFailed(
+                    message = e.message?.takeIf { it.isNotBlank() } ?: "Update check failed unexpectedly.",
+                    errorCode = OtaErrorCode.NO_NETWORK,
+                    isManual = isManual
+                )
             }
         }
     }
 
-    fun checkManually() {
-        viewModelScope.launch {
-            _state.value = UpdateState.Checking
-            _isBannerDismissed.value = false
-            lastCheckTime = System.currentTimeMillis()
-            val info = checker.checkForUpdate()
-            val currentVersion = UpdateChecker.getInstalledVersionCode(context)
-            if (info != null && info.versionCode > currentVersion) {
-                val payload = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    PayloadSelector.selectPayload(context, info)
-                }
-                _resolvedPayload.value = payload
-                _state.value = UpdateState.Available(info)
-            } else {
-                _resolvedPayload.value = null
-                _state.value = UpdateState.UpToDate
+    companion object {
+        internal fun mapCheckError(result: UpdateCheckResult): Pair<String, OtaErrorCode> {
+            return when (result) {
+                is UpdateCheckResult.NetworkError -> result.message to OtaErrorCode.NO_NETWORK
+                is UpdateCheckResult.HttpError -> result.message to OtaErrorCode.HTTP_ERROR
+                is UpdateCheckResult.InvalidMetadata -> result.message to OtaErrorCode.METADATA_INVALID
+                is UpdateCheckResult.UpdateAvailable,
+                is UpdateCheckResult.UpToDate -> "" to OtaErrorCode.NO_NETWORK
             }
         }
     }

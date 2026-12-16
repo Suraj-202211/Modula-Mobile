@@ -16,6 +16,7 @@ import com.movtery.zalithlauncher.ui.components.*
 import com.movtery.zalithlauncher.ui.theme.*
 import com.movtery.zalithlauncher.setting.AllSettings
 import com.modulamobile.ui.update.UpdateViewModel
+import com.modulamobile.ui.update.toDiscoveryStatus
 
 @Composable
 fun SettingsScreen(navController: NavHostController, updateViewModel: UpdateViewModel = hiltViewModel()) {
@@ -117,20 +118,38 @@ fun SettingsScreen(navController: NavHostController, updateViewModel: UpdateView
             Column {
                 FluxSectionHeader(title = "SYSTEM")
                 Spacer(Modifier.height(12.dp))
-                
-                FluxButton(
-                    onClick = { updateViewModel.checkManually() },
-                    variant = FluxButtonVariant.PRIMARY,
-                    label = "CHECK FOR UPDATES",
-                    modifier = Modifier.fillMaxWidth()
-                )
-                
-                Spacer(Modifier.height(8.dp))
 
-                var showHistoryDialog by remember { mutableStateOf(false) }
                 val context = androidx.compose.ui.platform.LocalContext.current
                 val installedCode = remember { com.modulamobile.updater.UpdateChecker.getInstalledVersionCode(context) }
                 val installedName = remember { com.modulamobile.updater.UpdateChecker.getInstalledVersionName(context) }
+                val updateState by updateViewModel.state.collectAsState()
+                val updateDiscoveryStatus = remember(updateState, installedName) {
+                    updateState.toDiscoveryStatus(installedName)
+                }
+
+                FluxButton(
+                    onClick = { updateViewModel.checkManually() },
+                    variant = FluxButtonVariant.PRIMARY,
+                    label = if (updateDiscoveryStatus.isChecking) "CHECKING FOR UPDATES..." else "CHECK FOR UPDATES",
+                    enabled = !updateDiscoveryStatus.isChecking,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Spacer(Modifier.height(6.dp))
+
+                Text(
+                    text = updateDiscoveryStatus.text,
+                    style = BodySM,
+                    color = when {
+                        updateDiscoveryStatus.isError -> androidx.compose.ui.graphics.Color(0xFFFF6B6B)
+                        updateDiscoveryStatus.isUpdateAvailable -> FluxGold
+                        else -> TextSecondary
+                    }
+                )
+
+                Spacer(Modifier.height(8.dp))
+
+                var showHistoryDialog by remember { mutableStateOf(false) }
 
                 FluxButton(
                     onClick = { showHistoryDialog = true },
@@ -140,7 +159,6 @@ fun SettingsScreen(navController: NavHostController, updateViewModel: UpdateView
                 )
 
                 if (showHistoryDialog) {
-                    val updateState by updateViewModel.state.collectAsState()
                     val availableInfo = (updateState as? com.modulamobile.updater.UpdateState.Available)?.info
                     
                     val historyItems = remember(availableInfo) {

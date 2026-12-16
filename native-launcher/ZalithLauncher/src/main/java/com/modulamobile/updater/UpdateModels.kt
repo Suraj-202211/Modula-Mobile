@@ -148,12 +148,47 @@ data class PostInstallNotification(
     val message: String
 )
 
+sealed class UpdateCheckResult {
+    data class UpdateAvailable(
+        val info: UpdateInfo,
+        val installedVersionCode: Int,
+        val installedVersionName: String
+    ) : UpdateCheckResult()
+
+    data class UpToDate(
+        val installedVersionCode: Int,
+        val installedVersionName: String,
+        val remoteVersionCode: Int,
+        val remoteVersionName: String
+    ) : UpdateCheckResult()
+
+    data class NetworkError(
+        val message: String,
+        val cause: Throwable? = null
+    ) : UpdateCheckResult()
+
+    data class HttpError(
+        val statusCode: Int,
+        val message: String
+    ) : UpdateCheckResult()
+
+    data class InvalidMetadata(
+        val message: String,
+        val cause: Throwable? = null
+    ) : UpdateCheckResult()
+}
+
 sealed class UpdateState {
     object Idle : UpdateState()
     object Checking : UpdateState()
     object UpToDate : UpdateState()
     data class Available(
         val info: UpdateInfo
+    ) : UpdateState()
+    data class CheckFailed(
+        val message: String,
+        val errorCode: OtaErrorCode,
+        val isManual: Boolean
     ) : UpdateState()
     data class Downloading(
         val info: UpdateInfo,

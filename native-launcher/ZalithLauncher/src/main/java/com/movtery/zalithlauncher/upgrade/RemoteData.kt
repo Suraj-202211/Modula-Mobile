@@ -39,7 +39,7 @@ data class RemoteData(
     @SerialName("version")
     val version: String,
     @SerialName("created_at")
-    val createdAt: String,
+    val createdAt: String = "",
     @SerialName("default_cloud_drive")
     val defaultCloudDrive: CloudDrive? = null,
     @SerialName("cloud_drives")
@@ -47,9 +47,9 @@ data class RemoteData(
     @SerialName("files")
     val files: List<RemoteFile>,
     @SerialName("default_body")
-    val defaultBody: RemoteBody,
+    val defaultBody: RemoteBody = RemoteBody(),
     @SerialName("bodies")
-    val bodies: List<RemoteBody>,
+    val bodies: List<RemoteBody> = emptyList(),
     @SerialName("patch_index")
     val patchIndex: com.modulamobile.updater.PatchIndex? = null
 ) {
@@ -96,7 +96,7 @@ data class RemoteData(
         @SerialName("uri")
         val uri: String,
         @SerialName("arch")
-        val arch: Arch,
+        val arch: Arch = Arch.ALL,
         @SerialName("size")
         val size: Long = 0L,
         @SerialName("apk_sha256")
@@ -141,8 +141,8 @@ data class RemoteData(
     @Serializable
     data class RemoteBody(
         @SerialName("language")
-        val language: String,
+        val language: String = "en",
         @SerialName("markdown")
-        val markdown: String
+        val markdown: String = ""
     )
 }

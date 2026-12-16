@@ -10,12 +10,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -24,15 +26,20 @@ import androidx.compose.ui.unit.sp
 import com.modulamobile.ui.components.AuroraSectionHeader
 import com.modulamobile.ui.components.AuroraSurface
 import com.modulamobile.ui.theme.*
+import com.modulamobile.ui.update.toDiscoveryStatus
+import com.modulamobile.updater.UpdateState
 import com.movtery.zalithlauncher.BuildConfig
 
 @Composable
 fun AboutAndUpdatesScreen(
     onBack: () -> Unit,
-    onCheckUpdates: () -> Unit
+    onCheckUpdates: () -> Unit,
+    updateState: UpdateState = UpdateState.Idle
 ) {
     val themeColors = LocalModulaColors.current
-    var updateStatus by remember { mutableStateOf("You are on the latest version.") }
+    val discoveryStatus = remember(updateState) {
+        updateState.toDiscoveryStatus(BuildConfig.VERSION_NAME)
+    }
     var activeLegalDoc by remember { mutableStateOf<Pair<String, String>?>(null) }
 
     activeLegalDoc?.let { (docTitle, docBody) ->
@@ -130,33 +137,45 @@ fun AboutAndUpdatesScreen(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = updateStatus,
+                            text = discoveryStatus.text,
                             style = ModulaTypography.labelSmall,
-                            color = AuroraTextSecondary
+                            color = when {
+                                discoveryStatus.isError -> Color(0xFFFF6B6B)
+                                discoveryStatus.isUpdateAvailable -> themeColors.primary
+                                else -> AuroraTextSecondary
+                            }
                         )
                     }
                     Spacer(modifier = Modifier.width(12.dp))
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
+                            .alpha(if (discoveryStatus.isChecking) 0.7f else 1f)
                             .background(themeColors.primary)
-                            .clickable {
-                                updateStatus = "Modula Mobile v${BuildConfig.VERSION_NAME} is up to date."
+                            .clickable(enabled = !discoveryStatus.isChecking) {
                                 onCheckUpdates()
                             }
                             .padding(horizontal = 14.dp, vertical = 10.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Rounded.SystemUpdate,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(16.dp)
-                            )
+                            if (discoveryStatus.isChecking) {
+                                CircularProgressIndicator(
+                                    color = Color.White,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.SystemUpdate,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "CHECK",
+                                text = if (discoveryStatus.isChecking) "CHECKING" else "CHECK",
                                 style = ModulaTypography.labelSmall.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
                                 color = Color.White
                             )

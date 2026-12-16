@@ -381,7 +381,8 @@ fun MainScaffold(
                     composable("more/about") {
                         com.modulamobile.ui.screens.AboutAndUpdatesScreen(
                             onBack = { navController.popBackStack() },
-                            onCheckUpdates = { updateViewModel.checkManually() }
+                            onCheckUpdates = { updateViewModel.checkManually() },
+                            updateState = updateState
                         )
                     }
                 }

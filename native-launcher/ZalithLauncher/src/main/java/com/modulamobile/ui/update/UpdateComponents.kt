@@ -49,6 +49,37 @@ import java.io.File
 val UpdateInfo.advertisedSizeBytes: Long
     get() = patchSizeBytes?.takeIf { it in 1 until apkSizeBytes } ?: apkSizeBytes
 
+data class UpdateDiscoveryStatus(
+    val text: String,
+    val isChecking: Boolean = false,
+    val isError: Boolean = false,
+    val isUpdateAvailable: Boolean = false
+)
+
+/**
+ * Maps [UpdateState] to a consistent user-facing discovery status for Settings and About screens.
+ */
+fun UpdateState.toDiscoveryStatus(installedVersionName: String): UpdateDiscoveryStatus = when (this) {
+    is UpdateState.Idle -> UpdateDiscoveryStatus("Tap to check for Modula Mobile updates.")
+    is UpdateState.Checking -> UpdateDiscoveryStatus("Checking for updates...", isChecking = true)
+    is UpdateState.UpToDate -> UpdateDiscoveryStatus("Modula Mobile v$installedVersionName is up to date.")
+    is UpdateState.Available -> UpdateDiscoveryStatus(
+        text = "Update available: v${info.versionName} (build ${info.versionCode}).",
+        isUpdateAvailable = true
+    )
+    is UpdateState.CheckFailed -> UpdateDiscoveryStatus(message, isError = true)
+    is UpdateState.Downloading -> UpdateDiscoveryStatus("Downloading update v${info.versionName}...")
+    is UpdateState.Processing, is UpdateState.Applying -> UpdateDiscoveryStatus("Applying update...")
+    is UpdateState.Verifying -> UpdateDiscoveryStatus("Verifying update...")
+    is UpdateState.ReadyToInstall -> UpdateDiscoveryStatus(
+        text = "Update v${info.versionName} is ready to install.",
+        isUpdateAvailable = true
+    )
+    is UpdateState.Installing -> UpdateDiscoveryStatus("Installing update v${info.versionName}...")
+    is UpdateState.Success -> UpdateDiscoveryStatus("Updated to build $installedVersionCode.")
+    is UpdateState.Failed -> UpdateDiscoveryStatus(message, isError = true)
+}
+
 
 private fun formatSize(bytes: Long): String {
     return if (bytes < 1024L * 1024L) {
