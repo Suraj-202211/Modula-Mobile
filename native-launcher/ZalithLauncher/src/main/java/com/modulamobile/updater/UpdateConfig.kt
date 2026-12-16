@@ -1,11 +1,6 @@
 package com.modulamobile.updater
 
-import com.movtery.zalithlauncher.BuildConfig
-
 object UpdateConfig {
-
-    val GITHUB_TOKEN: String
-        get() = BuildConfig.GITHUB_TOKEN
 
     const val OWNER = "Suraj-202211"
     const val REPO  = "Modula-Mobile"

@@ -1,7 +1,6 @@
 import com.android.build.api.variant.FilterConfiguration.FilterType.ABI
 import com.android.build.gradle.tasks.MergeSourceSetFolders
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
@@ -137,14 +136,6 @@ android {
         manifestPlaceholders["launcher_name"] = if (isMigrationTest) "$launcherAPPName Test" else launcherAPPName
     }
 
-    val localProps = Properties()
-    val localPropsFile = project.rootProject.file("local.properties")
-    if (localPropsFile.exists()) {
-        localProps.load(localPropsFile.inputStream())
-    }
-    val githubToken = localProps.getProperty("GITHUB_TOKEN") ?: System.getenv("APP_GITHUB_TOKEN") ?: ""
-
-
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -154,22 +145,12 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            buildConfigField(
-                "String",
-                "GITHUB_TOKEN",
-                "\"${githubToken}\""
-            )
         }
         debug {
             isMinifyEnabled = false
             applicationIdSuffix = if (isMigrationTest) ".migrationtest" else ".debug"
             versionNameSuffix = if (isMigrationTest) "-migrationtest" else "-debug"
             signingConfig = signingConfigs.getByName("debug")
-            buildConfigField(
-                "String",
-                "GITHUB_TOKEN",
-                "\"${githubToken}\""
-            )
         }
     }
 

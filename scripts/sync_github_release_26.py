@@ -3,7 +3,9 @@ import json
 import urllib.request
 import urllib.error
 
-TOKEN = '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'
+TOKEN = os.environ.get('GITHUB_TOKEN') or os.environ.get('GH_TOKEN')
+if not TOKEN:
+    raise RuntimeError("Missing GITHUB_TOKEN or GH_TOKEN environment variable.")
 REPO = 'Suraj-202211/Modula-Mobile'
 TAG = 'v1.0.26'
 RELEASES_DIR = r'd:\modula-mobile\releases'
