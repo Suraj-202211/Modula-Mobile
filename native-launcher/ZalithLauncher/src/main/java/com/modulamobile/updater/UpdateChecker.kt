@@ -8,11 +8,14 @@ import com.movtery.zalithlauncher.BuildConfig
 import com.movtery.zalithlauncher.upgrade.RemoteData
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.HttpRequestRetry
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.pluginOrNull
+import io.ktor.client.plugins.retry
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.get
+import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
@@ -69,7 +72,7 @@ class UpdateChecker private constructor(
     private val json = Json {
         ignoreUnknownKeys = true
         isLenient = true
-        coerceInputValues = true
+        coerceInputValues = false
     }
 
     /**
@@ -82,15 +85,11 @@ class UpdateChecker private constructor(
 
             try {
                 withTimeout(checkTimeoutMs) {
-                    val response = httpClient.get(releaseUrl) {
-                        if (httpClient.pluginOrNull(HttpTimeout) != null) {
-                            timeout {
-                                connectTimeoutMillis = CONNECT_TIMEOUT_MS
-                                requestTimeoutMillis = checkTimeoutMs
-                                socketTimeoutMillis = SOCKET_TIMEOUT_MS
-                            }
-                        }
-                    }
+                    val response = getWithOtaPolicy(
+                        url = releaseUrl,
+                        requestTimeoutMs = checkTimeoutMs,
+                        socketTimeoutMs = SOCKET_TIMEOUT_MS
+                    )
 
                     val statusCode = response.status.value
                     Log.d(TAG, "[UPDATE] Release metadata HTTP status: $statusCode")
@@ -213,6 +212,27 @@ class UpdateChecker private constructor(
             }
         }
 
+    private suspend fun getWithOtaPolicy(
+        url: String,
+        requestTimeoutMs: Long,
+        socketTimeoutMs: Long
+    ): HttpResponse = httpClient.get(url) {
+        if (httpClient.pluginOrNull(HttpTimeout) != null) {
+            timeout {
+                connectTimeoutMillis = CONNECT_TIMEOUT_MS
+                requestTimeoutMillis = requestTimeoutMs
+                socketTimeoutMillis = socketTimeoutMs
+            }
+        }
+        if (httpClient.pluginOrNull(HttpRequestRetry) != null) {
+            retry {
+                retryOnServerErrors(maxRetries = 1)
+                retryOnException(maxRetries = 1, retryOnTimeout = false)
+                constantDelay(millis = 1_000)
+            }
+        }
+    }
+
     private suspend fun resolvePatches(remoteData: RemoteData): List<PatchEntry> {
         if (!remoteData.patchIndex?.patches.isNullOrEmpty()) {
             Log.d(TAG, "[UPDATE] Using embedded patch_index with ${remoteData.patchIndex?.patches?.size} patches")
@@ -222,15 +242,11 @@ class UpdateChecker private constructor(
             return emptyList()
         }
         return try {
-            val patchResp = httpClient.get(patchesUrl) {
-                if (httpClient.pluginOrNull(HttpTimeout) != null) {
-                    timeout {
-                        connectTimeoutMillis = CONNECT_TIMEOUT_MS
-                        requestTimeoutMillis = PATCH_INDEX_TIMEOUT_MS
-                        socketTimeoutMillis = PATCH_INDEX_TIMEOUT_MS
-                    }
-                }
-            }
+            val patchResp = getWithOtaPolicy(
+                url = patchesUrl,
+                requestTimeoutMs = PATCH_INDEX_TIMEOUT_MS,
+                socketTimeoutMs = PATCH_INDEX_TIMEOUT_MS
+            )
             if (patchResp.status.isSuccess()) {
                 val patchJsonStr = patchResp.bodyAsText()
                 json.decodeFromString<PatchIndex>(patchJsonStr).patches
@@ -282,7 +298,7 @@ class UpdateChecker private constructor(
         private val SHA256_REGEX = Regex("^[0-9a-fA-F]{64}$")
 
         internal fun selectPreferredFile(files: List<RemoteData.RemoteFile>): RemoteData.RemoteFile? {
-            return files.firstOrNull { it.arch == RemoteData.RemoteFile.Arch.ALL } ?: files.firstOrNull()
+            return files.firstOrNull { it.arch == RemoteData.RemoteFile.Arch.ALL }
         }
 
         internal fun validateReleaseMetadata(remoteData: RemoteData): String? {
@@ -292,8 +308,11 @@ class UpdateChecker private constructor(
             if (remoteData.version.isBlank()) {
                 return "Remote version name is missing."
             }
+            if (remoteData.files.isEmpty()) {
+                return "Release metadata does not list any APK files."
+            }
             val file = selectPreferredFile(remoteData.files)
-                ?: return "Release metadata does not list any APK files."
+                ?: return "Release metadata does not contain a universal (arch=all) APK."
             val url = file.uri.trim()
             if (url.isBlank() || (!url.startsWith("https://", ignoreCase = true) && !url.startsWith("http://", ignoreCase = true))) {
                 return "Release metadata contains an invalid APK URL."

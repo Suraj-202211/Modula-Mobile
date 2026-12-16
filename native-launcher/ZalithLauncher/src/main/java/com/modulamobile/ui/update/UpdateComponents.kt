@@ -76,7 +76,7 @@ fun UpdateState.toDiscoveryStatus(installedVersionName: String): UpdateDiscovery
         isUpdateAvailable = true
     )
     is UpdateState.Installing -> UpdateDiscoveryStatus("Installing update v${info.versionName}...")
-    is UpdateState.Success -> UpdateDiscoveryStatus("Updated to build $installedVersionCode.")
+    is UpdateState.Success -> UpdateDiscoveryStatus("Updated to build ${this.installedVersionCode}.")
     is UpdateState.Failed -> UpdateDiscoveryStatus(message, isError = true)
 }
 

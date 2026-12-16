@@ -96,7 +96,7 @@ data class RemoteData(
         @SerialName("uri")
         val uri: String,
         @SerialName("arch")
-        val arch: Arch = Arch.ALL,
+        val arch: Arch,
         @SerialName("size")
         val size: Long = 0L,
         @SerialName("apk_sha256")

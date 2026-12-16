@@ -42,14 +42,14 @@ object AppModule {
             })
         }
         install(HttpTimeout) {
-            connectTimeoutMillis = 10_000
-            requestTimeoutMillis = 20_000
-            socketTimeoutMillis = 15_000
+            connectTimeoutMillis = 15_000
+            requestTimeoutMillis = 60_000
+            socketTimeoutMillis = 60_000
         }
         install(HttpRequestRetry) {
-            retryOnServerErrors(maxRetries = 1)
-            retryOnException(maxRetries = 1, retryOnTimeout = false)
-            constantDelay(millis = 1_000)
+            retryOnServerErrors(3)
+            retryOnException(3, true)
+            exponentialDelay()
         }
         defaultRequest {
             header("User-Agent", "ModulaMobile/1.0.0")

@@ -4,6 +4,7 @@ import com.modulamobile.ui.update.UpdateViewModel
 import com.modulamobile.ui.update.toDiscoveryStatus
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.plugins.HttpRequestRetry
 import io.ktor.client.plugins.HttpTimeout
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -175,6 +176,7 @@ class UpdateDiscoveryReliabilityTest {
                 {
                   "file_name": "ModulaMobile.apk",
                   "uri": "https://github.com/Suraj-202211/Modula-Mobile/releases/download/v1.0.1/ModulaMobile.apk",
+                  "arch": "all",
                   "size": 210000000,
                   "apk_sha256": "$validSha256"
                 }
@@ -192,6 +194,99 @@ class UpdateDiscoveryReliabilityTest {
         val result = checker.checkForUpdate()
 
         assertTrue("Minimal manifest should parse cleanly: $result", result is UpdateCheckResult.UpdateAvailable)
+    }
+
+    @Test
+    fun testUnknownOrNonUniversalArchIsRejectedAndUniversalIsPreferred() = runBlocking {
+        val rejectedArchPayloads = listOf(
+            """{"code": 2, "version": "1.0.1", "files": [{"file_name":"a.apk","uri":"https://example.com/a.apk","arch":"unknown_arch","size":210000000,"apk_sha256":"$validSha256"}]}""",
+            """{"code": 2, "version": "1.0.1", "files": [{"file_name":"a.apk","uri":"https://example.com/a.apk","size":210000000,"apk_sha256":"$validSha256"}]}""",
+            """{"code": 2, "version": "1.0.1", "files": [{"file_name":"a.apk","uri":"https://example.com/a.apk","arch":"arm64","size":210000000,"apk_sha256":"$validSha256"}]}"""
+        )
+
+        rejectedArchPayloads.forEachIndexed { idx, payload ->
+            val url = startServer { 200 to payload }
+            val checker = UpdateChecker(
+                httpClient = client,
+                releaseUrl = url,
+                installedVersionCode = 1,
+                installedVersionName = "1.0.0"
+            )
+            val result = checker.checkForUpdate()
+            server?.close()
+            server = null
+            assertTrue(
+                "Case $idx must reject missing/unknown/non-universal arch, got $result",
+                result is UpdateCheckResult.InvalidMetadata
+            )
+        }
+
+        val multiArchJson = """
+            {
+              "code": 2,
+              "version": "1.0.1",
+              "files": [
+                {
+                  "file_name": "ModulaMobile-arm64.apk",
+                  "uri": "https://example.com/arm64.apk",
+                  "arch": "arm64",
+                  "size": 100000000,
+                  "apk_sha256": "$validSha256"
+                },
+                {
+                  "file_name": "ModulaMobile.apk",
+                  "uri": "https://example.com/universal.apk",
+                  "arch": "all",
+                  "size": 210000000,
+                  "apk_sha256": "$validSha256"
+                }
+              ]
+            }
+        """.trimIndent()
+        val multiUrl = startServer { 200 to multiArchJson }
+        val multiChecker = UpdateChecker(
+            httpClient = client,
+            releaseUrl = multiUrl,
+            installedVersionCode = 1,
+            installedVersionName = "1.0.0"
+        )
+        val multiResult = multiChecker.checkForUpdate()
+        assertTrue(multiResult is UpdateCheckResult.UpdateAvailable)
+        assertEquals("https://example.com/universal.apk", (multiResult as UpdateCheckResult.UpdateAvailable).info.apkUrl)
+    }
+
+    @Test
+    fun testPerRequestRetryPolicyBoundsOtaHttpErrorsEvenWithGlobalRetryClient() = runBlocking {
+        var hits = 0
+        val url = startServer {
+            hits++
+            503 to "Service Unavailable"
+        }
+        val globalClient = HttpClient(OkHttp) {
+            install(HttpTimeout) {
+                connectTimeoutMillis = 15_000
+                requestTimeoutMillis = 60_000
+                socketTimeoutMillis = 60_000
+            }
+            install(HttpRequestRetry) {
+                retryOnServerErrors(3)
+                retryOnException(3, true)
+                exponentialDelay()
+            }
+        }
+        try {
+            val checker = UpdateChecker(
+                httpClient = globalClient,
+                releaseUrl = url,
+                installedVersionCode = 1,
+                installedVersionName = "1.0.0"
+            )
+            val result = checker.checkForUpdate()
+            assertTrue(result is UpdateCheckResult.HttpError)
+            assertEquals("Per-request OTA retry should bound attempts to 1 initial + 1 retry", 2, hits)
+        } finally {
+            globalClient.close()
+        }
     }
 
     @Test
@@ -290,12 +385,12 @@ class UpdateDiscoveryReliabilityTest {
         val invalidPayloads = listOf(
             "{ malformed json",
             "",
-            """{"code": 0, "version": "1.0.1", "files": [{"file_name":"a.apk","uri":"https://example.com/a.apk","size":10,"apk_sha256":"$validSha256"}]}""",
-            """{"code": 2, "version": "", "files": [{"file_name":"a.apk","uri":"https://example.com/a.apk","size":10,"apk_sha256":"$validSha256"}]}""",
+            """{"code": 0, "version": "1.0.1", "files": [{"file_name":"a.apk","uri":"https://example.com/a.apk","arch":"all","size":10,"apk_sha256":"$validSha256"}]}""",
+            """{"code": 2, "version": "", "files": [{"file_name":"a.apk","uri":"https://example.com/a.apk","arch":"all","size":10,"apk_sha256":"$validSha256"}]}""",
             """{"code": 2, "version": "1.0.1", "files": []}""",
-            """{"code": 2, "version": "1.0.1", "files": [{"file_name":"a.apk","uri":"ftp://invalid/a.apk","size":10,"apk_sha256":"$validSha256"}]}""",
-            """{"code": 2, "version": "1.0.1", "files": [{"file_name":"a.apk","uri":"https://example.com/a.apk","size":0,"apk_sha256":"$validSha256"}]}""",
-            """{"code": 2, "version": "1.0.1", "files": [{"file_name":"a.apk","uri":"https://example.com/a.apk","size":10,"apk_sha256":"not-a-sha"}]}"""
+            """{"code": 2, "version": "1.0.1", "files": [{"file_name":"a.apk","uri":"ftp://invalid/a.apk","arch":"all","size":10,"apk_sha256":"$validSha256"}]}""",
+            """{"code": 2, "version": "1.0.1", "files": [{"file_name":"a.apk","uri":"https://example.com/a.apk","arch":"all","size":0,"apk_sha256":"$validSha256"}]}""",
+            """{"code": 2, "version": "1.0.1", "files": [{"file_name":"a.apk","uri":"https://example.com/a.apk","arch":"all","size":10,"apk_sha256":"not-a-sha"}]}"""
         )
 
         invalidPayloads.forEachIndexed { idx, payload ->
@@ -338,5 +433,9 @@ class UpdateDiscoveryReliabilityTest {
         assertFalse(upToDate.isError)
         assertTrue(upToDate.text.contains("1.0.0"))
         assertTrue(upToDate.text.contains("up to date", ignoreCase = true))
+
+        val success = UpdateState.Success(installedVersionCode = 26).toDiscoveryStatus("1.0.0")
+        assertFalse(success.isError)
+        assertTrue(success.text.contains("26"))
     }
 }
