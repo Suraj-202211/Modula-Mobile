@@ -442,6 +442,34 @@ jobs:
           python trusted-tooling/scripts/verify_apk_signature.py "$APK_PATH" \
             --version-name "$VERSION"
 
+      - name: Sign Release & Patches Manifests (Ed25519)
+        env:
+          MODULA_MANIFEST_ED25519_PRIVATE_KEY: ${{ secrets.MODULA_MANIFEST_ED25519_PRIVATE_KEY }}
+          MODULA_MANIFEST_KEY_ID: ${{ secrets.MODULA_MANIFEST_KEY_ID }}
+        run: |
+          if [ -z "$MODULA_MANIFEST_ED25519_PRIVATE_KEY" ]; then
+            echo "::error::Missing required secret MODULA_MANIFEST_ED25519_PRIVATE_KEY."
+            exit 1
+          fi
+          if [ -z "$MODULA_MANIFEST_KEY_ID" ]; then
+            echo "::error::Missing required secret MODULA_MANIFEST_KEY_ID."
+            exit 1
+          fi
+          KEY_ID="$MODULA_MANIFEST_KEY_ID"
+          python -m pip install --quiet cryptography
+
+          python trusted-tooling/scripts/sign_manifest.py sign \
+            --input release_assets/release.json \
+            --target release.json \
+            --key-id "$KEY_ID" \
+            --output release_assets/release.json.sig
+
+          python trusted-tooling/scripts/sign_manifest.py sign \
+            --input release_assets/patches.json \
+            --target patches.json \
+            --key-id "$KEY_ID" \
+            --output release_assets/patches.json.sig
+
       - name: Create GitHub Release & Upload Assets
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
@@ -453,5 +481,7 @@ jobs:
             release_assets/ModulaMobile.apk
             release_assets/launcher-v*_to_v*.patch
             release_assets/release.json
+            release_assets/release.json.sig
             release_assets/patches.json
+            release_assets/patches.json.sig
             release_assets/build_provenance.json

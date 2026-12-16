@@ -4,6 +4,10 @@ import android.content.Context
 import android.os.Build
 import android.os.StatFs
 import android.util.Log
+import com.modulamobile.security.ManifestSignatureVerifier
+import com.modulamobile.security.ManifestTrustPolicy
+import com.modulamobile.security.ManifestVerificationResult
+import com.modulamobile.security.PinnedManifestKey
 import com.movtery.zalithlauncher.BuildConfig
 import com.movtery.zalithlauncher.upgrade.RemoteData
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -17,6 +21,7 @@ import io.ktor.client.plugins.timeout
 import io.ktor.client.request.get
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.readRawBytes
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -34,7 +39,10 @@ class UpdateChecker private constructor(
     private val httpClient: HttpClient,
     private val context: Context?,
     private val releaseUrl: String,
+    private val releaseSigUrl: String,
     private val patchesUrl: String,
+    private val patchesSigUrl: String,
+    private val pinnedManifestKeys: Map<String, PinnedManifestKey>,
     private val checkTimeoutMs: Long,
     private val installedVersionProvider: () -> Pair<Int, String>
 ) {
@@ -46,7 +54,10 @@ class UpdateChecker private constructor(
         httpClient = httpClient,
         context = context,
         releaseUrl = UpdateConfig.LATEST_RELEASE_URL,
+        releaseSigUrl = UpdateConfig.LATEST_RELEASE_SIG_URL,
         patchesUrl = UpdateConfig.LATEST_PATCHES_URL,
+        patchesSigUrl = UpdateConfig.LATEST_PATCHES_SIG_URL,
+        pinnedManifestKeys = ManifestTrustPolicy.PINNED_KEYS,
         checkTimeoutMs = DEFAULT_CHECK_TIMEOUT_MS,
         installedVersionProvider = {
             getInstalledVersionCode(context) to getInstalledVersionName(context)
@@ -56,7 +67,10 @@ class UpdateChecker private constructor(
     internal constructor(
         httpClient: HttpClient,
         releaseUrl: String,
+        releaseSigUrl: String = "$releaseUrl.sig",
         patchesUrl: String = "",
+        patchesSigUrl: String = if (patchesUrl.isBlank()) "" else "$patchesUrl.sig",
+        pinnedManifestKeys: Map<String, PinnedManifestKey> = ManifestTrustPolicy.PINNED_KEYS,
         checkTimeoutMs: Long = DEFAULT_CHECK_TIMEOUT_MS,
         installedVersionCode: Int,
         installedVersionName: String
@@ -64,7 +78,10 @@ class UpdateChecker private constructor(
         httpClient = httpClient,
         context = null,
         releaseUrl = releaseUrl,
+        releaseSigUrl = releaseSigUrl,
         patchesUrl = patchesUrl,
+        patchesSigUrl = patchesSigUrl,
+        pinnedManifestKeys = pinnedManifestKeys,
         checkTimeoutMs = checkTimeoutMs,
         installedVersionProvider = { installedVersionCode to installedVersionName }
     )
@@ -76,7 +93,8 @@ class UpdateChecker private constructor(
     }
 
     /**
-     * Fetches and validates the latest release metadata and compares it against the installed build.
+     * Fetches, cryptographically verifies (Ed25519), and validates the latest release metadata
+     * before comparing against the installed build.
      */
     suspend fun checkForUpdate(): UpdateCheckResult =
         withContext(Dispatchers.IO) {
@@ -101,14 +119,43 @@ class UpdateChecker private constructor(
                         )
                     }
 
-                    val jsonString = response.bodyAsText()
-                    if (jsonString.isBlank()) {
+                    val releaseBytes = response.readRawBytes()
+                    if (releaseBytes.isEmpty()) {
                         Log.e(TAG, "[UPDATE] Empty release metadata body")
                         return@withTimeout UpdateCheckResult.InvalidMetadata(
                             message = "Update server returned an empty metadata response."
                         )
                     }
 
+                    val sigResponse = getWithOtaPolicy(
+                        url = releaseSigUrl,
+                        requestTimeoutMs = checkTimeoutMs,
+                        socketTimeoutMs = SOCKET_TIMEOUT_MS
+                    )
+                    if (!sigResponse.status.isSuccess()) {
+                        Log.e(TAG, "[UPDATE] Release signature HTTP ${sigResponse.status.value}")
+                        return@withTimeout UpdateCheckResult.InvalidMetadata(
+                            message = "Release manifest signature missing or unavailable (HTTP ${sigResponse.status.value})."
+                        )
+                    }
+                    val sigJson = sigResponse.bodyAsText()
+
+                    val verification = ManifestSignatureVerifier.verify(
+                        manifestBytes = releaseBytes,
+                        signatureEnvelopeJson = sigJson,
+                        expectedTarget = ManifestTrustPolicy.TARGET_RELEASE_JSON,
+                        pinnedKeys = pinnedManifestKeys
+                    )
+                    if (verification is ManifestVerificationResult.Rejected) {
+                        Log.e(TAG, "[UPDATE] Release manifest signature rejected: ${verification.reason}")
+                        return@withTimeout UpdateCheckResult.InvalidMetadata(
+                            message = "Release manifest signature verification failed: ${verification.reason}"
+                        )
+                    }
+                    val verifiedKey = (verification as ManifestVerificationResult.Verified).key
+                    Log.d(TAG, "[UPDATE] Verified release.json with keyId=${verifiedKey.keyId}")
+
+                    val jsonString = releaseBytes.decodeToString()
                     val remoteData = try {
                         json.decodeFromString<RemoteData>(jsonString)
                     } catch (e: SerializationException) {
@@ -123,6 +170,12 @@ class UpdateChecker private constructor(
                             message = "Invalid update metadata structure.",
                             cause = e
                         )
+                    }
+
+                    val policyError = ManifestTrustPolicy.evaluateKeyVersionPolicy(verifiedKey, remoteData.code)
+                    if (policyError != null) {
+                        Log.e(TAG, "[UPDATE] $policyError")
+                        return@withTimeout UpdateCheckResult.InvalidMetadata(message = policyError)
                     }
 
                     val validationError = validateReleaseMetadata(remoteData)
@@ -153,7 +206,15 @@ class UpdateChecker private constructor(
                         )
                     }
 
-                    val patchesList = resolvePatches(remoteData)
+                    val patchesResult = resolvePatches(remoteData)
+                    val patchesList = when (patchesResult) {
+                        is PatchesResolution.Success -> patchesResult.patches
+                        is PatchesResolution.Failed -> {
+                            Log.e(TAG, "[UPDATE] Patches index rejected: ${patchesResult.message}")
+                            return@withTimeout UpdateCheckResult.InvalidMetadata(message = patchesResult.message)
+                        }
+                    }
+
                     val updateInfo = UpdateInfo(
                         versionCode = remoteData.code,
                         versionName = remoteData.version,
@@ -233,32 +294,75 @@ class UpdateChecker private constructor(
         }
     }
 
-    private suspend fun resolvePatches(remoteData: RemoteData): List<PatchEntry> {
+    private sealed class PatchesResolution {
+        data class Success(val patches: List<PatchEntry>) : PatchesResolution()
+        data class Failed(val message: String) : PatchesResolution()
+    }
+
+    private suspend fun resolvePatches(remoteData: RemoteData): PatchesResolution {
         if (!remoteData.patchIndex?.patches.isNullOrEmpty()) {
             Log.d(TAG, "[UPDATE] Using embedded patch_index with ${remoteData.patchIndex?.patches?.size} patches")
-            return remoteData.patchIndex!!.patches
+            return PatchesResolution.Success(remoteData.patchIndex!!.patches)
         }
         if (patchesUrl.isBlank()) {
-            return emptyList()
+            return PatchesResolution.Success(emptyList())
         }
-        return try {
-            val patchResp = getWithOtaPolicy(
-                url = patchesUrl,
-                requestTimeoutMs = PATCH_INDEX_TIMEOUT_MS,
-                socketTimeoutMs = PATCH_INDEX_TIMEOUT_MS
+        val patchResp = getWithOtaPolicy(
+            url = patchesUrl,
+            requestTimeoutMs = PATCH_INDEX_TIMEOUT_MS,
+            socketTimeoutMs = PATCH_INDEX_TIMEOUT_MS
+        )
+        if (patchResp.status.value == 404) {
+            Log.d(TAG, "[UPDATE] No separate patches.json published (HTTP 404)")
+            return PatchesResolution.Success(emptyList())
+        }
+        if (!patchResp.status.isSuccess()) {
+            return PatchesResolution.Failed("Failed to fetch patches index (HTTP ${patchResp.status.value}).")
+        }
+
+        val patchesBytes = patchResp.readRawBytes()
+        if (patchesBytes.isEmpty()) {
+            return PatchesResolution.Failed("Patches index metadata response is empty.")
+        }
+        if (patchesSigUrl.isBlank()) {
+            return PatchesResolution.Failed("Patches index signature URL is not configured.")
+        }
+
+        val patchSigResp = getWithOtaPolicy(
+            url = patchesSigUrl,
+            requestTimeoutMs = PATCH_INDEX_TIMEOUT_MS,
+            socketTimeoutMs = PATCH_INDEX_TIMEOUT_MS
+        )
+        if (!patchSigResp.status.isSuccess()) {
+            return PatchesResolution.Failed(
+                "Patches index signature missing or unavailable (HTTP ${patchSigResp.status.value})."
             )
-            if (patchResp.status.isSuccess()) {
-                val patchJsonStr = patchResp.bodyAsText()
-                json.decodeFromString<PatchIndex>(patchJsonStr).patches
-            } else {
-                Log.d(TAG, "[UPDATE] patches.json returned HTTP ${patchResp.status.value}")
-                emptyList()
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.d(TAG, "[UPDATE] patches.json not available: ${e.message}")
-            emptyList()
+        }
+
+        val verification = ManifestSignatureVerifier.verify(
+            manifestBytes = patchesBytes,
+            signatureEnvelopeJson = patchSigResp.bodyAsText(),
+            expectedTarget = ManifestTrustPolicy.TARGET_PATCHES_JSON,
+            pinnedKeys = pinnedManifestKeys
+        )
+        if (verification is ManifestVerificationResult.Rejected) {
+            return PatchesResolution.Failed(
+                "Patches index signature verification failed: ${verification.reason}"
+            )
+        }
+        val patchVerifiedKey = (verification as ManifestVerificationResult.Verified).key
+        val patchPolicyError = ManifestTrustPolicy.evaluateKeyVersionPolicy(patchVerifiedKey, remoteData.code)
+        if (patchPolicyError != null) {
+            return PatchesResolution.Failed("Patches index key policy rejected: $patchPolicyError")
+        }
+
+        return try {
+            val parsed = json.decodeFromString<PatchIndex>(patchesBytes.decodeToString())
+            PatchesResolution.Success(parsed.patches)
+        } catch (e: SerializationException) {
+            PatchesResolution.Failed("Invalid patches index metadata format: ${e.message}")
+        } catch (e: IllegalArgumentException) {
+            PatchesResolution.Failed("Invalid patches index metadata structure: ${e.message}")
         }
     }
 

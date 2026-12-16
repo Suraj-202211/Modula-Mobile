@@ -1,5 +1,9 @@
 package com.modulamobile.updater
 
+import com.google.crypto.tink.subtle.Ed25519Sign
+import com.modulamobile.security.ManifestKeyStatus
+import com.modulamobile.security.ManifestTrustPolicy
+import com.modulamobile.security.PinnedManifestKey
 import com.modulamobile.ui.update.UpdateViewModel
 import com.modulamobile.ui.update.toDiscoveryStatus
 import io.ktor.client.HttpClient
@@ -15,13 +19,16 @@ import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.ServerSocket
 import java.net.Socket
+import java.util.Base64
 import kotlin.concurrent.thread
 
 class UpdateDiscoveryReliabilityTest {
 
     private var server: MockHttpServer? = null
     private lateinit var client: HttpClient
-
+    private lateinit var testSigner: Ed25519Sign
+    private lateinit var testPinnedKeys: Map<String, PinnedManifestKey>
+    private val testKeyId = "test-ota-2026-k1"
     private val validSha256 = "2897bc9f1aa513b4bca67b34cd30c847bcf3c54e2e346b76f03f172ac8dc2a86"
 
     private class MockHttpServer : AutoCloseable {
@@ -89,6 +96,16 @@ class UpdateDiscoveryReliabilityTest {
 
     @Before
     fun setUp() {
+        val kp = Ed25519Sign.KeyPair.newKeyPair()
+        testSigner = Ed25519Sign(kp.privateKey)
+        testPinnedKeys = mapOf(
+            testKeyId to PinnedManifestKey(
+                keyId = testKeyId,
+                publicKeyBase64 = Base64.getEncoder().encodeToString(kp.publicKey),
+                status = ManifestKeyStatus.ACTIVE,
+                minVersionCode = 1
+            )
+        )
         client = HttpClient(OkHttp) {
             install(HttpTimeout) {
                 connectTimeoutMillis = 5_000
@@ -110,6 +127,28 @@ class UpdateDiscoveryReliabilityTest {
         }
     }
 
+    private fun signPayload(
+        payload: String,
+        target: String,
+        keyId: String = testKeyId,
+        signer: Ed25519Sign = testSigner
+    ): String {
+        val bytes = payload.toByteArray(Charsets.UTF_8)
+        val signedMessage = ManifestTrustPolicy.buildSignedMessage(target, bytes)
+        val sigB64 = Base64.getEncoder().encodeToString(signer.sign(signedMessage))
+        val sha = ManifestTrustPolicy.sha256Hex(bytes)
+        return """
+            {
+              "schemaVersion": 1,
+              "algorithm": "Ed25519",
+              "keyId": "$keyId",
+              "target": "$target",
+              "sha256": "$sha",
+              "signature": "$sigB64"
+            }
+        """.trimIndent()
+    }
+
     private fun startServer(
         delayMs: Long = 0L,
         handler: (String) -> Pair<Int, String>
@@ -120,6 +159,37 @@ class UpdateDiscoveryReliabilityTest {
         }
         server = s
         return "http://127.0.0.1:${s.port}/release.json"
+    }
+
+    private fun startSignedServer(
+        releaseJson: String,
+        releaseSigOverride: String? = null,
+        patchesJson: String? = null,
+        patchesSigOverride: String? = null,
+        omitReleaseSig: Boolean = false,
+        omitPatchesSig: Boolean = false
+    ): Pair<String, String> {
+        val releaseSig = releaseSigOverride ?: signPayload(releaseJson, ManifestTrustPolicy.TARGET_RELEASE_JSON)
+        val patchesSig = patchesJson?.let {
+            patchesSigOverride ?: signPayload(it, ManifestTrustPolicy.TARGET_PATCHES_JSON)
+        }
+        val s = MockHttpServer().apply {
+            this.handler = { requestLine ->
+                when {
+                    requestLine.startsWith("GET /release.json.sig ") ->
+                        if (omitReleaseSig) 404 to "Not Found" else 200 to releaseSig
+                    requestLine.startsWith("GET /release.json ") ->
+                        200 to releaseJson
+                    requestLine.startsWith("GET /patches.json.sig ") ->
+                        if (patchesJson == null || omitPatchesSig || patchesSig == null) 404 to "Not Found" else 200 to patchesSig
+                    requestLine.startsWith("GET /patches.json ") ->
+                        if (patchesJson == null) 404 to "Not Found" else 200 to patchesJson
+                    else -> 404 to "Not Found"
+                }
+            }
+        }
+        server = s
+        return "http://127.0.0.1:${s.port}/release.json" to "http://127.0.0.1:${s.port}/patches.json"
     }
 
     @Test
@@ -146,11 +216,12 @@ class UpdateDiscoveryReliabilityTest {
               "bodies": []
             }
         """.trimIndent()
-        val url = startServer { 200 to releaseJson }
+        val (releaseUrl, _) = startSignedServer(releaseJson)
         val checker = UpdateChecker(
             httpClient = client,
-            releaseUrl = url,
+            releaseUrl = releaseUrl,
             patchesUrl = "",
+            pinnedManifestKeys = testPinnedKeys,
             installedVersionCode = 1,
             installedVersionName = "1.0.0"
         )
@@ -183,10 +254,11 @@ class UpdateDiscoveryReliabilityTest {
               ]
             }
         """.trimIndent()
-        val url = startServer { 200 to minimalJson }
+        val (releaseUrl, _) = startSignedServer(minimalJson)
         val checker = UpdateChecker(
             httpClient = client,
-            releaseUrl = url,
+            releaseUrl = releaseUrl,
+            pinnedManifestKeys = testPinnedKeys,
             installedVersionCode = 1,
             installedVersionName = "1.0.0"
         )
@@ -194,6 +266,162 @@ class UpdateDiscoveryReliabilityTest {
         val result = checker.checkForUpdate()
 
         assertTrue("Minimal manifest should parse cleanly: $result", result is UpdateCheckResult.UpdateAvailable)
+    }
+
+    @Test
+    fun testSignedPatchesJsonIsAcceptedAndUnsignedPatchesJsonFailsClosed() = runBlocking {
+        val releaseJson = """
+            {
+              "code": 2,
+              "version": "1.0.1",
+              "files": [
+                {
+                  "file_name": "ModulaMobile.apk",
+                  "uri": "https://example.com/ModulaMobile.apk",
+                  "arch": "all",
+                  "size": 210000000,
+                  "apk_sha256": "$validSha256"
+                }
+              ]
+            }
+        """.trimIndent()
+        val patchesJson = """
+            {
+              "schemaVersion": 1,
+              "patches": [
+                {
+                  "fromVersionCode": 1,
+                  "toVersionCode": 2,
+                  "patchUrl": "https://example.com/p1_2.patch",
+                  "patchSizeBytes": 12345,
+                  "patchSha256": "$validSha256",
+                  "sourceSha256": "$validSha256",
+                  "targetSha256": "$validSha256"
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val (releaseUrl, patchesUrl) = startSignedServer(releaseJson, patchesJson = patchesJson)
+        val okChecker = UpdateChecker(
+            httpClient = client,
+            releaseUrl = releaseUrl,
+            patchesUrl = patchesUrl,
+            pinnedManifestKeys = testPinnedKeys,
+            installedVersionCode = 1,
+            installedVersionName = "1.0.0"
+        )
+        val okResult = okChecker.checkForUpdate()
+        assertTrue("Expected UpdateAvailable with signed patches.json, got $okResult", okResult is UpdateCheckResult.UpdateAvailable)
+        assertEquals(1, (okResult as UpdateCheckResult.UpdateAvailable).info.patches.size)
+
+        server?.close()
+        server = null
+
+        val (badReleaseUrl, badPatchesUrl) = startSignedServer(releaseJson, patchesJson = patchesJson, omitPatchesSig = true)
+        val failChecker = UpdateChecker(
+            httpClient = client,
+            releaseUrl = badReleaseUrl,
+            patchesUrl = badPatchesUrl,
+            pinnedManifestKeys = testPinnedKeys,
+            installedVersionCode = 1,
+            installedVersionName = "1.0.0"
+        )
+        val failResult = failChecker.checkForUpdate()
+        assertTrue("Unsigned patches.json must fail closed: $failResult", failResult is UpdateCheckResult.InvalidMetadata)
+    }
+
+    @Test
+    fun testMissingOrTamperedReleaseSignatureFailsClosedBeforeParsing() = runBlocking {
+        val validJson = """
+            {
+              "code": 2,
+              "version": "1.0.1",
+              "files": [
+                {
+                  "file_name": "ModulaMobile.apk",
+                  "uri": "https://example.com/ModulaMobile.apk",
+                  "arch": "all",
+                  "size": 210000000,
+                  "apk_sha256": "$validSha256"
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val (missingSigUrl, _) = startSignedServer(validJson, omitReleaseSig = true)
+        val missingSigResult = UpdateChecker(
+            httpClient = client,
+            releaseUrl = missingSigUrl,
+            pinnedManifestKeys = testPinnedKeys,
+            installedVersionCode = 1,
+            installedVersionName = "1.0.0"
+        ).checkForUpdate()
+        assertTrue("Missing .sig must fail closed: $missingSigResult", missingSigResult is UpdateCheckResult.InvalidMetadata)
+
+        server?.close()
+        server = null
+
+        val tamperedJson = validJson.replace("\"code\": 2", "\"code\": 99")
+        val validSigForOriginal = signPayload(validJson, ManifestTrustPolicy.TARGET_RELEASE_JSON)
+        val (tamperedUrl, _) = startSignedServer(tamperedJson, releaseSigOverride = validSigForOriginal)
+        val tamperedResult = UpdateChecker(
+            httpClient = client,
+            releaseUrl = tamperedUrl,
+            pinnedManifestKeys = testPinnedKeys,
+            installedVersionCode = 1,
+            installedVersionName = "1.0.0"
+        ).checkForUpdate()
+        assertTrue("Tampered manifest must fail closed: $tamperedResult", tamperedResult is UpdateCheckResult.InvalidMetadata)
+
+        server?.close()
+        server = null
+
+        val (emptyPinsUrl, _) = startSignedServer(validJson)
+        val emptyPinsResult = UpdateChecker(
+            httpClient = client,
+            releaseUrl = emptyPinsUrl,
+            pinnedManifestKeys = emptyMap(),
+            installedVersionCode = 1,
+            installedVersionName = "1.0.0"
+        ).checkForUpdate()
+        assertTrue("Empty pinned key registry must fail closed: $emptyPinsResult", emptyPinsResult is UpdateCheckResult.InvalidMetadata)
+
+        server?.close()
+        server = null
+
+        val retiredKeys = mapOf(
+            testKeyId to PinnedManifestKey(
+                keyId = testKeyId,
+                publicKeyBase64 = testPinnedKeys.getValue(testKeyId).publicKeyBase64,
+                status = ManifestKeyStatus.RETIRED_VERIFY_ONLY,
+                minVersionCode = 1,
+                maxVersionCode = 2
+            )
+        )
+        val (allowedRetiredUrl, _) = startSignedServer(validJson)
+        val allowedRetiredResult = UpdateChecker(
+            httpClient = client,
+            releaseUrl = allowedRetiredUrl,
+            pinnedManifestKeys = retiredKeys,
+            installedVersionCode = 1,
+            installedVersionName = "1.0.0"
+        ).checkForUpdate()
+        assertTrue("Retired key within maxVersionCode=2 must succeed: $allowedRetiredResult", allowedRetiredResult is UpdateCheckResult.UpdateAvailable)
+
+        server?.close()
+        server = null
+
+        val newerForRetiredJson = validJson.replace("\"code\": 2", "\"code\": 3")
+        val (exceededRetiredUrl, _) = startSignedServer(newerForRetiredJson)
+        val exceededRetiredResult = UpdateChecker(
+            httpClient = client,
+            releaseUrl = exceededRetiredUrl,
+            pinnedManifestKeys = retiredKeys,
+            installedVersionCode = 1,
+            installedVersionName = "1.0.0"
+        ).checkForUpdate()
+        assertTrue("Retired key signing code=3 (> maxVersionCode=2) must be rejected: $exceededRetiredResult", exceededRetiredResult is UpdateCheckResult.InvalidMetadata)
     }
 
     @Test
@@ -205,10 +433,11 @@ class UpdateDiscoveryReliabilityTest {
         )
 
         rejectedArchPayloads.forEachIndexed { idx, payload ->
-            val url = startServer { 200 to payload }
+            val (url, _) = startSignedServer(payload)
             val checker = UpdateChecker(
                 httpClient = client,
                 releaseUrl = url,
+                pinnedManifestKeys = testPinnedKeys,
                 installedVersionCode = 1,
                 installedVersionName = "1.0.0"
             )
@@ -243,10 +472,11 @@ class UpdateDiscoveryReliabilityTest {
               ]
             }
         """.trimIndent()
-        val multiUrl = startServer { 200 to multiArchJson }
+        val (multiUrl, _) = startSignedServer(multiArchJson)
         val multiChecker = UpdateChecker(
             httpClient = client,
             releaseUrl = multiUrl,
+            pinnedManifestKeys = testPinnedKeys,
             installedVersionCode = 1,
             installedVersionName = "1.0.0"
         )
@@ -278,6 +508,7 @@ class UpdateDiscoveryReliabilityTest {
             val checker = UpdateChecker(
                 httpClient = globalClient,
                 releaseUrl = url,
+                pinnedManifestKeys = testPinnedKeys,
                 installedVersionCode = 1,
                 installedVersionName = "1.0.0"
             )
@@ -306,11 +537,12 @@ class UpdateDiscoveryReliabilityTest {
               ]
             }
         """.trimIndent()
-        val url = startServer { 200 to releaseJson }
+        val (url, _) = startSignedServer(releaseJson)
 
         val equalChecker = UpdateChecker(
             httpClient = client,
             releaseUrl = url,
+            pinnedManifestKeys = testPinnedKeys,
             installedVersionCode = 2,
             installedVersionName = "1.0.1"
         )
@@ -320,6 +552,7 @@ class UpdateDiscoveryReliabilityTest {
         val newerChecker = UpdateChecker(
             httpClient = client,
             releaseUrl = url,
+            pinnedManifestKeys = testPinnedKeys,
             installedVersionCode = 3,
             installedVersionName = "1.0.2"
         )
@@ -333,6 +566,7 @@ class UpdateDiscoveryReliabilityTest {
         val checker = UpdateChecker(
             httpClient = client,
             releaseUrl = url,
+            pinnedManifestKeys = testPinnedKeys,
             installedVersionCode = 1,
             installedVersionName = "1.0.0"
         )
@@ -349,6 +583,7 @@ class UpdateDiscoveryReliabilityTest {
         val checker = UpdateChecker(
             httpClient = client,
             releaseUrl = "http://127.0.0.1:59998/release.json",
+            pinnedManifestKeys = testPinnedKeys,
             installedVersionCode = 1,
             installedVersionName = "1.0.0"
         )
@@ -367,6 +602,7 @@ class UpdateDiscoveryReliabilityTest {
         val checker = UpdateChecker(
             httpClient = client,
             releaseUrl = url,
+            pinnedManifestKeys = testPinnedKeys,
             checkTimeoutMs = 400L,
             installedVersionCode = 1,
             installedVersionName = "1.0.0"
@@ -394,10 +630,11 @@ class UpdateDiscoveryReliabilityTest {
         )
 
         invalidPayloads.forEachIndexed { idx, payload ->
-            val url = startServer { 200 to payload }
+            val (url, _) = startSignedServer(payload)
             val checker = UpdateChecker(
                 httpClient = client,
                 releaseUrl = url,
+                pinnedManifestKeys = testPinnedKeys,
                 installedVersionCode = 2,
                 installedVersionName = "1.0.1"
             )

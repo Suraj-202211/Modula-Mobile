@@ -7,7 +7,9 @@ object UpdateConfig {
 
     // Stable release metadata & historical patches index
     const val LATEST_RELEASE_URL = "https://github.com/$OWNER/$REPO/releases/latest/download/release.json"
+    const val LATEST_RELEASE_SIG_URL = "$LATEST_RELEASE_URL.sig"
     const val LATEST_PATCHES_URL = "https://github.com/$OWNER/$REPO/releases/latest/download/patches.json"
+    const val LATEST_PATCHES_SIG_URL = "$LATEST_PATCHES_URL.sig"
     const val LATEST_UNIVERSAL_APK_URL = "https://github.com/$OWNER/$REPO/releases/latest/download/ModulaMobile.apk"
 
     // Check interval

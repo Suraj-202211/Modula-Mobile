@@ -363,6 +363,7 @@ dependencies {
     implementation(libs.commons.codec)
     implementation(libs.commons.compress)
     implementation(libs.xz)
+    implementation(libs.tink.android)
     implementation(libs.okio)
     implementation(libs.okhttp)
     implementation(libs.ktor.http)
