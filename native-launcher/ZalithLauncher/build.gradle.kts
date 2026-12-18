@@ -133,6 +133,7 @@ android {
         targetSdk = 35
         versionCode = launcherVersionCode
         versionName = launcherVersionName
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         manifestPlaceholders["launcher_name"] = if (isMigrationTest) "$launcherAPPName Test" else launcherAPPName
     }
 

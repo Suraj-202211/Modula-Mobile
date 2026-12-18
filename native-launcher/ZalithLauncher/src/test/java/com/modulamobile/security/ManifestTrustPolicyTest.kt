@@ -208,4 +208,16 @@ class ManifestTrustPolicyTest {
                 is ManifestVerificationResult.Rejected
         )
     }
+
+    @Test
+    fun testProductionPinnedKeyRegistryIsValidAndActive() {
+        val key = ManifestTrustPolicy.PINNED_KEYS["modula-ota-2026-k1"]
+        assertNotNull("Expected provisioned production manifest key modula-ota-2026-k1", key)
+        assertEquals(ManifestKeyStatus.ACTIVE, key!!.status)
+        assertEquals(1, key.minVersionCode)
+        assertEquals(
+            ManifestTrustPolicy.ED25519_PUBLIC_KEY_BYTES,
+            ManifestTrustPolicy.decodeEd25519PublicKey(key.publicKeyBase64).size
+        )
+    }
 }

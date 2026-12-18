@@ -90,7 +90,14 @@ object ManifestTrustPolicy {
      * Populate with the public key(s) matching `MODULA_MANIFEST_ED25519_PRIVATE_KEY`
      * in GitHub Secrets before shipping production OTA releases.
      */
-    val PINNED_KEYS: Map<String, PinnedManifestKey> = emptyMap()
+    val PINNED_KEYS: Map<String, PinnedManifestKey> = mapOf(
+        "modula-ota-2026-k1" to PinnedManifestKey(
+            keyId = "modula-ota-2026-k1",
+            publicKeyBase64 = "kbKEc8YCG5bowfvbxZd39WHyLG1+PPzfhF4zgNYRS8o=",
+            status = ManifestKeyStatus.ACTIVE,
+            minVersionCode = 1
+        )
+    )
 
     /**
      * Enforces lifecycle and version-bound policy for a verified [PinnedManifestKey]
