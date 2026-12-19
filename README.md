@@ -20,3 +20,11 @@ Currently, the project is configured as a Gradle native-launcher alongside a Rea
 
 ## Credits
 **Powered by Team PixelBuff, Optimized for modula**
+
+## License
+
+Modula Mobile is distributed under the GNU General Public License version 3 or, at your option, any later version. See [LICENSE](LICENSE) for the complete license text.
+
+This project is derived from Zalith Launcher 2 and retains applicable upstream additional terms. See [UPSTREAM-NOTICES.md](UPSTREAM-NOTICES.md).
+
+Third-party components retain their respective licenses.
