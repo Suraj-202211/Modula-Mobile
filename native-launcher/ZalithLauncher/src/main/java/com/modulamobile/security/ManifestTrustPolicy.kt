@@ -30,8 +30,8 @@ data class PinnedManifestKey(
     val keyId: String,
     val publicKeyBase64: String,
     val status: ManifestKeyStatus = ManifestKeyStatus.ACTIVE,
-    val minVersionCode: Int = 1,
-    val maxVersionCode: Int? = null
+    val minVersionCode: Long = 1L,
+    val maxVersionCode: Long? = null
 )
 
 @Serializable
@@ -95,7 +95,7 @@ object ManifestTrustPolicy {
             keyId = "modula-ota-2026-k1",
             publicKeyBase64 = "kbKEc8YCG5bowfvbxZd39WHyLG1+PPzfhF4zgNYRS8o=",
             status = ManifestKeyStatus.ACTIVE,
-            minVersionCode = 1
+            minVersionCode = 1L
         )
     )
 
@@ -103,7 +103,7 @@ object ManifestTrustPolicy {
      * Enforces lifecycle and version-bound policy for a verified [PinnedManifestKey]
      * against a parsed release `versionCode`. Returns an error reason string or `null` if allowed.
      */
-    fun evaluateKeyVersionPolicy(key: PinnedManifestKey, releaseVersionCode: Int): String? {
+    fun evaluateKeyVersionPolicy(key: PinnedManifestKey, releaseVersionCode: Long): String? {
         if (key.status == ManifestKeyStatus.REVOKED) {
             return "Manifest signing keyId '${key.keyId}' has been revoked."
         }

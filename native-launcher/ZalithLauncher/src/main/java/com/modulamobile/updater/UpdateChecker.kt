@@ -44,7 +44,8 @@ class UpdateChecker private constructor(
     private val patchesSigUrl: String,
     private val pinnedManifestKeys: Map<String, PinnedManifestKey>,
     private val checkTimeoutMs: Long,
-    private val installedVersionProvider: () -> Pair<Int, String>
+    private val sdkInt: Int = Build.VERSION.SDK_INT,
+    private val installedVersionProvider: () -> Pair<Long, String>
 ) {
     @Inject
     constructor(
@@ -72,7 +73,8 @@ class UpdateChecker private constructor(
         patchesSigUrl: String = if (patchesUrl.isBlank()) "" else "$patchesUrl.sig",
         pinnedManifestKeys: Map<String, PinnedManifestKey> = ManifestTrustPolicy.PINNED_KEYS,
         checkTimeoutMs: Long = DEFAULT_CHECK_TIMEOUT_MS,
-        installedVersionCode: Int,
+        sdkInt: Int = Build.VERSION.SDK_INT,
+        installedVersionCode: Long,
         installedVersionName: String
     ) : this(
         httpClient = httpClient,
@@ -83,7 +85,32 @@ class UpdateChecker private constructor(
         patchesSigUrl = patchesSigUrl,
         pinnedManifestKeys = pinnedManifestKeys,
         checkTimeoutMs = checkTimeoutMs,
+        sdkInt = sdkInt,
         installedVersionProvider = { installedVersionCode to installedVersionName }
+    )
+
+    internal constructor(
+        httpClient: HttpClient,
+        releaseUrl: String,
+        releaseSigUrl: String = "$releaseUrl.sig",
+        patchesUrl: String = "",
+        patchesSigUrl: String = if (patchesUrl.isBlank()) "" else "$patchesUrl.sig",
+        pinnedManifestKeys: Map<String, PinnedManifestKey> = ManifestTrustPolicy.PINNED_KEYS,
+        checkTimeoutMs: Long = DEFAULT_CHECK_TIMEOUT_MS,
+        sdkInt: Int = Build.VERSION.SDK_INT,
+        installedVersionCode: Int,
+        installedVersionName: String
+    ) : this(
+        httpClient = httpClient,
+        releaseUrl = releaseUrl,
+        releaseSigUrl = releaseSigUrl,
+        patchesUrl = patchesUrl,
+        patchesSigUrl = patchesSigUrl,
+        pinnedManifestKeys = pinnedManifestKeys,
+        checkTimeoutMs = checkTimeoutMs,
+        sdkInt = sdkInt,
+        installedVersionCode = installedVersionCode.toLong(),
+        installedVersionName = installedVersionName
     )
 
     private val json = Json {
@@ -176,6 +203,14 @@ class UpdateChecker private constructor(
                     if (policyError != null) {
                         Log.e(TAG, "[UPDATE] $policyError")
                         return@withTimeout UpdateCheckResult.InvalidMetadata(message = policyError)
+                    }
+
+                    if (sdkInt < Build.VERSION_CODES.P &&
+                        ((remoteData.code ushr 32) != 0L || remoteData.code > Int.MAX_VALUE.toLong())
+                    ) {
+                        val compatError = "Release versionCode ${remoteData.code} exceeds 32-bit limit supported on Android SDK $sdkInt (< API 28)."
+                        Log.e(TAG, "[UPDATE] $compatError")
+                        return@withTimeout UpdateCheckResult.InvalidMetadata(message = compatError)
                     }
 
                     val validationError = validateReleaseMetadata(remoteData)
@@ -406,7 +441,7 @@ class UpdateChecker private constructor(
         }
 
         internal fun validateReleaseMetadata(remoteData: RemoteData): String? {
-            if (remoteData.code <= 0) {
+            if (remoteData.code <= 0L) {
                 return "Invalid remote version code: ${remoteData.code}."
             }
             if (remoteData.version.isBlank()) {
@@ -431,17 +466,17 @@ class UpdateChecker private constructor(
             return null
         }
 
-        fun getInstalledVersionCode(context: Context): Int {
+        fun getInstalledVersionCode(context: Context): Long {
             return try {
                 val pkgInfo = context.packageManager.getPackageInfo(context.packageName, 0)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    pkgInfo.longVersionCode.toInt()
+                    pkgInfo.longVersionCode
                 } else {
                     @Suppress("DEPRECATION")
-                    pkgInfo.versionCode
+                    pkgInfo.versionCode.toLong()
                 }
             } catch (e: Exception) {
-                BuildConfig.VERSION_CODE
+                BuildConfig.VERSION_CODE.toLong()
             }
         }
 

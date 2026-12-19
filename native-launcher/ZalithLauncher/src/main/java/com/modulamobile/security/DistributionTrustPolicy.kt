@@ -27,11 +27,9 @@ object DistributionTrustPolicy {
     )
 
     /**
-     * Approved production signer fingerprint allowlist.
-     * MUST REMAIN EMPTY until a brand new production keypair is formally generated and authorized in Milestone 8.
+     * Approved production signer fingerprint allowlist (immutable SHA-256 certificate digests).
      */
-    @Volatile
-    var APPROVED_PRODUCTION_FINGERPRINTS: Set<String> = setOf(
+    val APPROVED_PRODUCTION_FINGERPRINTS: Set<String> = setOf(
         "c8f601ac54dfe52aa02f0c4d301bc37e8ff90d9e581004c51afd51b0cf2dcfa2"
     )
 

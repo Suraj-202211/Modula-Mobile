@@ -18,9 +18,6 @@ class DistributionTrustPolicyTest {
 
     @Before
     fun setUp() {
-        // Reset production allowlist to empty
-        DistributionTrustPolicy.APPROVED_PRODUCTION_FINGERPRINTS = emptySet()
-
         // Generate isolated ephemeral ECDSA key pair for unit testing
         val keyGen = KeyPairGenerator.getInstance("EC")
         keyGen.initialize(256)
@@ -110,8 +107,14 @@ class DistributionTrustPolicyTest {
 
     @Test
     fun testT08_productionAllowlistEmptyRejectsAllSigners() {
-        assertTrue(DistributionTrustPolicy.APPROVED_PRODUCTION_FINGERPRINTS.isEmpty())
-        val decision = DistributionTrustPolicy.evaluateSignerTrust(testValidSignerSha256)
+        assertEquals(
+            setOf("c8f601ac54dfe52aa02f0c4d301bc37e8ff90d9e581004c51afd51b0cf2dcfa2"),
+            DistributionTrustPolicy.APPROVED_PRODUCTION_FINGERPRINTS
+        )
+        val decision = DistributionTrustPolicy.evaluateSignerTrust(
+            candidateFingerprint = testValidSignerSha256,
+            allowlist = emptySet()
+        )
         assertTrue(decision is TrustDecision.Rejected)
         val rejected = decision as TrustDecision.Rejected
         assertEquals(TrustRejectionReason.PRODUCTION_ALLOWLIST_EMPTY, rejected.reason)
@@ -687,23 +690,34 @@ class DistributionTrustPolicyTest {
 
     @Test
     fun testSimulate_productionAllowlistEmptyFailsClosedInRealApp() {
-        // Confirm default production state fails closed
+        // Confirm an explicit empty allowlist fails closed and default production allowlist rejects untrusted test signers
         val tempApk = File.createTempFile("prod_apk", ".apk")
         tempApk.writeBytes("PROD_BYTES".toByteArray())
         val sha = ApkTrustChainValidator.calculateFileSha256(tempApk)
 
         val signedMeta = createSignedMetadata(apkSha256 = sha)
-        val decision = ApkTrustChainValidator.validateApkTrustChain(
+        val emptyAllowlistDecision = ApkTrustChainValidator.validateApkTrustChain(
+            apkFile = tempApk,
+            signedMetadata = signedMeta,
+            expectedPackage = "com.modulamobile.launcher",
+            currentInstalledVersionCode = 1026,
+            archiveSignerFingerprints = listOf(testValidSignerSha256),
+            publicKeyProvider = testPublicKeyProvider,
+            allowlist = emptySet()
+        )
+        assertTrue("Empty allowlist must fail closed", emptyAllowlistDecision is TrustDecision.Rejected)
+        assertEquals(TrustRejectionReason.PRODUCTION_ALLOWLIST_EMPTY, (emptyAllowlistDecision as TrustDecision.Rejected).reason)
+
+        val defaultAllowlistDecision = ApkTrustChainValidator.validateApkTrustChain(
             apkFile = tempApk,
             signedMetadata = signedMeta,
             expectedPackage = "com.modulamobile.launcher",
             currentInstalledVersionCode = 1026,
             archiveSignerFingerprints = listOf(testValidSignerSha256),
             publicKeyProvider = testPublicKeyProvider
-            // allowlist defaults to APPROVED_PRODUCTION_FINGERPRINTS = emptySet()
         )
-        assertTrue("Default empty allowlist must fail closed", decision is TrustDecision.Rejected)
-        assertEquals(TrustRejectionReason.PRODUCTION_ALLOWLIST_EMPTY, (decision as TrustDecision.Rejected).reason)
+        assertTrue("Default production allowlist must reject untrusted test signer", defaultAllowlistDecision is TrustDecision.Rejected)
+        assertEquals(TrustRejectionReason.UNKNOWN_SIGNER, (defaultAllowlistDecision as TrustDecision.Rejected).reason)
         tempApk.delete()
     }
 

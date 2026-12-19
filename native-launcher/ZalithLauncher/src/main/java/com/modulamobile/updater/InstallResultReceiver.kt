@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 
 sealed class InstallResultEvent {
     data class PendingUserAction(val sessionId: Int) : InstallResultEvent()
-    data class Success(val installedVersionCode: Int) : InstallResultEvent()
+    data class Success(val installedVersionCode: Long) : InstallResultEvent()
     data class Failed(val errorCode: OtaErrorCode, val message: String) : InstallResultEvent()
 }
 
@@ -87,8 +87,8 @@ class InstallResultReceiver : BroadcastReceiver() {
             PackageInstaller.STATUS_SUCCESS -> {
                 val installedCode = UpdateChecker.getInstalledVersionCode(context)
                 val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                val targetCode = prefs.getInt(KEY_PENDING_VERSION_CODE, 0)
-                if (targetCode > 0 && installedCode < targetCode) {
+                val targetCode = (prefs.all[KEY_PENDING_VERSION_CODE] as? Number)?.toLong() ?: 0L
+                if (targetCode > 0L && installedCode < targetCode) {
                     Log.e(TAG, "[$TAG] STATUS_SUCCESS but installedCode ($installedCode) < targetCode ($targetCode)")
                     val msg = "Installer reported success, but installed version ($installedCode) is below target ($targetCode)."
                     persistResult(context, sessionId, "FAILED", OtaErrorCode.INSTALL_FAILED, msg)

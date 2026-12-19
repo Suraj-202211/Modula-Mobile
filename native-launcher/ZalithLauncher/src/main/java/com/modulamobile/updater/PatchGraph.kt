@@ -12,7 +12,7 @@ object PatchGraph {
     )
 
     private data class SearchNode(
-        val versionCode: Int,
+        val versionCode: Long,
         val currentSha: String,
         val totalCost: Long,
         val hopCount: Int,
@@ -26,7 +26,7 @@ object PatchGraph {
     }
 
     private data class CostKey(
-        val versionCode: Int,
+        val versionCode: Long,
         val sha256: String
     )
 
@@ -47,8 +47,8 @@ object PatchGraph {
      * @return PathResult if a valid cryptographic path exists, null otherwise.
      */
     fun findBestPath(
-        installedVersionCode: Int,
-        targetVersionCode: Int,
+        installedVersionCode: Long,
+        targetVersionCode: Long,
         installedApkSha: String?,
         targetApkSha: String?,
         patches: List<PatchEntry>
@@ -73,7 +73,7 @@ object PatchGraph {
                     p.targetSha256.isNotBlank()
         }
 
-        val adj = mutableMapOf<Int, MutableList<PatchEntry>>()
+        val adj = mutableMapOf<Long, MutableList<PatchEntry>>()
         for (p in validPatches) {
             adj.getOrPut(p.fromVersionCode) { mutableListOf() }.add(p)
         }
@@ -175,8 +175,8 @@ object PatchGraph {
      * Resolves the best DownloadPayload (Patch, PatchChain, or FullApk) by checking the patch graph.
      */
     fun selectPayload(
-        installedVersionCode: Int,
-        targetVersionCode: Int,
+        installedVersionCode: Long,
+        targetVersionCode: Long,
         installedApkSha: String?,
         targetApkSha: String?,
         patches: List<PatchEntry>,

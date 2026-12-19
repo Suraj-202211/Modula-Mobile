@@ -258,7 +258,7 @@ class LauncherUpgradeViewModel: ViewModel() {
             val ctx = com.movtery.zalithlauncher.context.GlobalContext
             com.modulamobile.updater.UpdateChecker.getInstalledVersionCode(ctx)
         } catch (e: Exception) {
-            BuildConfig.VERSION_CODE
+            BuildConfig.VERSION_CODE.toLong()
         }
         lInfo("[UPDATE] Dynamic PackageManager versionCode: $currentVersionCode")
         lInfo("[UPDATE] Remote versionCode: ${data.code}")
@@ -270,7 +270,7 @@ class LauncherUpgradeViewModel: ViewModel() {
         if (updateAvailable) {
             //启动器为旧版本
             when {
-                ignoreDismissedVersions && lastIgnored == data.code -> {
+                ignoreDismissedVersions && lastIgnored?.toLong() == data.code -> {
                     //忽略这次更新
                     lInfo("Launcher update detected: $currentVersionCode -> ${data.code}, but ignored by user")
                 }
@@ -291,7 +291,7 @@ class LauncherUpgradeViewModel: ViewModel() {
 fun LauncherUpgradeOperation(
     operation: LauncherUpgradeOperation,
     onChanged: (LauncherUpgradeOperation) -> Unit,
-    onIgnoredClick: (code: Int) -> Unit,
+    onIgnoredClick: (code: Long) -> Unit,
     onLinkClick: (String) -> Unit
 ) {
     when (operation) {

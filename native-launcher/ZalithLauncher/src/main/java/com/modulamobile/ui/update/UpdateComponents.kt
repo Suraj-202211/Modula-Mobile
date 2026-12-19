@@ -587,7 +587,7 @@ fun MandatoryUpdateScreen(
 
 data class ReleaseHistoryItem(
     val versionName: String,
-    val versionCode: Int,
+    val versionCode: Long,
     val releaseDate: String,
     val releaseNotes: List<String>,
     val apkSize: Long,
@@ -597,7 +597,7 @@ data class ReleaseHistoryItem(
 @Composable
 fun ReleaseHistoryDialog(
     releases: List<ReleaseHistoryItem>,
-    installedVersionCode: Int,
+    installedVersionCode: Long,
     onInstallLatest: () -> Unit,
     onInstallSelected: (ReleaseHistoryItem) -> Unit,
     onDismissRequest: () -> Unit

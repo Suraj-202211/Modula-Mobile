@@ -7,6 +7,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.modulamobile.network.RemoteConfig
@@ -67,7 +68,7 @@ class UpdateViewModel @Inject constructor(
 
     val remoteConfig: StateFlow<RemoteConfig> = remoteConfigManager.config
 
-    val targetVersionKey = intPreferencesKey("target_update_version")
+    val targetVersionKey = longPreferencesKey(TARGET_UPDATE_VERSION_PREF_NAME)
 
     init {
         // Detect pending installation outcome upon ViewModel / Application startup
@@ -82,16 +83,27 @@ class UpdateViewModel @Inject constructor(
                     _state.value = UpdateState.Failed(null, "App update cancelled or failed to install.", OtaErrorCode.INSTALL_FAILED)
                 }
                 is PendingInstallResult.None -> {
-                    // Check fallback DataStore entry if present
-                    val targetVersion = dataStore.data.first()[targetVersionKey] ?: 0
-                    if (targetVersion > 0) {
+                    // Check fallback DataStore entry if present, handling legacy Int values without ClassCastException
+                    val prefs = dataStore.data.first()
+                    val targetVersion = readTargetUpdateVersion(prefs)
+                    val hasLegacyInt = prefs.asMap().entries
+                        .firstOrNull { it.key.name == TARGET_UPDATE_VERSION_PREF_NAME }
+                        ?.value is Int
+                    if (targetVersion > 0L) {
                         val currentCode = UpdateChecker.getInstalledVersionCode(context)
                         if (currentCode >= targetVersion) {
                             _state.value = UpdateState.Success(currentCode)
                         } else {
                             _state.value = UpdateState.Failed(null, "App update cancelled or failed to install.", OtaErrorCode.INSTALL_FAILED)
                         }
-                        dataStore.edit { it.remove(targetVersionKey) }
+                        dataStore.edit {
+                            it.remove(targetVersionKey)
+                        }
+                    } else if (hasLegacyInt) {
+                        // Obsolete non-positive legacy Int value; remove it without writing a Long
+                        dataStore.edit {
+                            it.remove(targetVersionKey)
+                        }
                     }
                 }
             }
@@ -237,6 +249,39 @@ class UpdateViewModel @Inject constructor(
     }
 
     companion object {
+        internal const val TARGET_UPDATE_VERSION_PREF_NAME = "target_update_version"
+
+        internal fun readTargetUpdateVersion(prefs: androidx.datastore.preferences.core.Preferences): Long {
+            val storedValue = prefs.asMap()
+                .entries
+                .firstOrNull { it.key.name == TARGET_UPDATE_VERSION_PREF_NAME }
+                ?.value
+            return when (storedValue) {
+                is Long -> storedValue
+                is Int -> storedValue.toLong()
+                else -> 0L
+            }
+        }
+
+        internal fun migrateTargetUpdateVersion(
+            prefs: androidx.datastore.preferences.core.MutablePreferences,
+            longKey: androidx.datastore.preferences.core.Preferences.Key<Long>
+        ): Long {
+            val storedValue = prefs.asMap()
+                .entries
+                .firstOrNull { it.key.name == TARGET_UPDATE_VERSION_PREF_NAME }
+                ?.value
+            val targetVersion = when (storedValue) {
+                is Long -> storedValue
+                is Int -> storedValue.toLong()
+                else -> 0L
+            }
+            if (storedValue is Int) {
+                prefs[longKey] = targetVersion
+            }
+            return targetVersion
+        }
+
         internal fun mapCheckError(result: UpdateCheckResult): Pair<String, OtaErrorCode> {
             return when (result) {
                 is UpdateCheckResult.NetworkError -> result.message to OtaErrorCode.NO_NETWORK
@@ -393,7 +438,7 @@ class UpdateViewModel @Inject constructor(
         }
     }
 
-    fun install(apkFile: File, activity: Activity, targetVersionCode: Int, targetVersionName: String = "") {
+    fun install(apkFile: File, activity: Activity, targetVersionCode: Long, targetVersionName: String = "") {
         Log.d("OTA", "[OTA] User tapped INSTALL NOW: file=${apkFile.name}, size=${apkFile.length()} bytes, targetCode=$targetVersionCode, targetName=$targetVersionName")
         if (!checker.canInstallPackages()) {
             Log.d("OTA", "[OTA] REQUEST_INSTALL_PACKAGES permission not yet granted; requesting via settings")
@@ -402,23 +447,34 @@ class UpdateViewModel @Inject constructor(
         }
         viewModelScope.launch {
             val currentPayload = _resolvedPayload.value
+            val readyInfo = (_state.value as? UpdateState.ReadyToInstall)?.info
+            val resolvedTargetVersionName = targetVersionName.ifBlank { readyInfo?.versionName.orEmpty() }
+            val expectedApkSha256 = when (currentPayload) {
+                is DownloadPayload.FullApk -> currentPayload.sha256
+                is DownloadPayload.Patch -> currentPayload.targetSha256
+                is DownloadPayload.PatchChain -> readyInfo?.apkSha256
+                null -> readyInfo?.apkSha256
+            }.orEmpty()
             val isStreamingPatch = currentPayload is DownloadPayload.Patch && apkFile.name.endsWith(".patch", ignoreCase = true)
             if (!isStreamingPatch) {
                 val gateDecision = com.modulamobile.security.ApkInstallGate.verifyBeforeInstall(
                     context = context,
                     apkFile = apkFile,
-                    expectedVersionCode = targetVersionCode
+                    expectedApkSha256 = expectedApkSha256,
+                    expectedVersionCode = targetVersionCode,
+                    expectedVersionName = resolvedTargetVersionName.ifBlank { null }
                 )
                 if (gateDecision is com.modulamobile.security.TrustDecision.Rejected) {
-                Log.e("OTA-INSTALL", "[OTA-INSTALL] Pre-install trust gate rejected APK: ${gateDecision.reason} - ${gateDecision.details}")
-                _state.value = UpdateState.Failed(null, "Update rejected: ${gateDecision.details}")
-                apkFile.delete()
-                return@launch
+                    Log.e("OTA-INSTALL", "[OTA-INSTALL] Pre-install trust gate rejected APK: ${gateDecision.reason} - ${gateDecision.details}")
+                    _state.value = UpdateState.Failed(readyInfo, "Update rejected: ${gateDecision.details}", OtaErrorCode.INSTALL_FAILED)
+                    apkFile.delete()
+                    return@launch
                 }
             }
 
-            dataStore.edit { it[targetVersionKey] = targetVersionCode }
-            val readyInfo = (_state.value as? UpdateState.ReadyToInstall)?.info
+            dataStore.edit {
+                it[targetVersionKey] = targetVersionCode
+            }
             if (readyInfo != null) {
                 _state.value = UpdateState.Installing(readyInfo)
             }
@@ -431,7 +487,7 @@ class UpdateViewModel @Inject constructor(
                             patchFile = apkFile,
                             expectedTargetSha256 = currentPayload.targetSha256,
                             targetVersionCode = targetVersionCode,
-                            targetVersionName = targetVersionName
+                            targetVersionName = resolvedTargetVersionName
                         )
                     }
                 } catch (e: Exception) {
@@ -442,7 +498,7 @@ class UpdateViewModel @Inject constructor(
                 }
             } else {
                 try {
-                    installer.install(apkFile, targetVersionCode, targetVersionName)
+                    installer.install(apkFile, targetVersionCode, expectedApkSha256, resolvedTargetVersionName)
                 } catch (e: Exception) {
                     Log.e("OTA-INSTALL", "[OTA-INSTALL] Full APK install failed: ${e.message}", e)
                     _state.value = UpdateState.Failed(null, "Update failed: ${e.message}", OtaErrorCode.INSTALL_FAILED)
@@ -460,7 +516,7 @@ class UpdateViewModel @Inject constructor(
         _isBannerDismissed.value = true
     }
 
-    fun skipVersion(versionCode: Int) {
+    fun skipVersion(versionCode: Long) {
         dismissBanner()
     }
 

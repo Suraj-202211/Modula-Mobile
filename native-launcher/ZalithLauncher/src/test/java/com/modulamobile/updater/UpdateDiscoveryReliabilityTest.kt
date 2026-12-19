@@ -675,4 +675,111 @@ class UpdateDiscoveryReliabilityTest {
         assertFalse(success.isError)
         assertTrue(success.text.contains("26"))
     }
+
+    @Test
+    fun testLongVersionCodeAboveIntMaxPropagatesAcrossOtaModelsAndPatchGraph() = runBlocking {
+        val installedLongCode = (1L shl 32) or 2L // 4294967298
+        val remoteLongCode = (1L shl 32) or 3L    // 4294967299 (low 32 bits == 3)
+        val installedSha = "a".repeat(64)
+        val targetSha = validSha256
+        val patchSha = "b".repeat(64)
+
+        val releaseJson = """
+            {
+              "code": $remoteLongCode,
+              "version": "2.0.3-major",
+              "files": [
+                {
+                  "file_name": "ModulaMobile.apk",
+                  "uri": "https://example.com/ModulaMobile.apk",
+                  "arch": "all",
+                  "size": 210000000,
+                  "apk_sha256": "$targetSha",
+                  "patch_uri": "https://example.com/p.patch",
+                  "patch_size": 4000000,
+                  "patch_sha256": "$patchSha",
+                  "patch_from_version_code": $installedLongCode,
+                  "patch_to_version_code": $remoteLongCode,
+                  "patch_from_sha256": "$installedSha",
+                  "patch_to_sha256": "$targetSha"
+                }
+              ],
+              "patch_index": {
+                "schemaVersion": 1,
+                "patches": [
+                  {
+                    "fromVersionCode": $installedLongCode,
+                    "toVersionCode": $remoteLongCode,
+                    "patchUrl": "https://example.com/p.patch",
+                    "patchSizeBytes": 4000000,
+                    "patchSha256": "$patchSha",
+                    "sourceSha256": "$installedSha",
+                    "targetSha256": "$targetSha"
+                  }
+                ]
+              }
+            }
+        """.trimIndent()
+        val (url, _) = startSignedServer(releaseJson)
+
+        val result = UpdateChecker(
+            httpClient = client,
+            releaseUrl = url,
+            pinnedManifestKeys = testPinnedKeys,
+            sdkInt = 28,
+            installedVersionCode = installedLongCode,
+            installedVersionName = "2.0.2-major"
+        ).checkForUpdate()
+
+        assertTrue("Expected UpdateAvailable for 64-bit versionCode on API 28+, got $result", result is UpdateCheckResult.UpdateAvailable)
+        val available = result as UpdateCheckResult.UpdateAvailable
+        assertEquals(installedLongCode, available.installedVersionCode)
+        assertEquals(remoteLongCode, available.info.versionCode)
+        assertEquals(installedLongCode, available.info.patchFromVersionCode)
+        assertEquals(remoteLongCode, available.info.patchToVersionCode)
+        assertEquals(1, available.info.patches.size)
+        assertEquals(installedLongCode, available.info.patches[0].fromVersionCode)
+        assertEquals(remoteLongCode, available.info.patches[0].toVersionCode)
+
+        // API 26-27 devices cannot represent 64-bit versionCode > Int.MAX_VALUE -> reject explicitly
+        val api26Result = UpdateChecker(
+            httpClient = client,
+            releaseUrl = url,
+            pinnedManifestKeys = testPinnedKeys,
+            sdkInt = 26,
+            installedVersionCode = 2L,
+            installedVersionName = "1.0.2"
+        ).checkForUpdate()
+        assertTrue("API 26 must reject >32-bit release versionCode explicitly, got $api26Result", api26Result is UpdateCheckResult.InvalidMetadata)
+
+        val selected = PatchGraph.selectPayload(
+            installedVersionCode = available.installedVersionCode,
+            targetVersionCode = available.info.versionCode,
+            installedApkSha = installedSha,
+            targetApkSha = available.info.apkSha256,
+            patches = available.info.patches,
+            fullApkUrl = available.info.apkUrl,
+            fullApkSizeBytes = available.info.apkSizeBytes,
+            fullApkSha256 = available.info.apkSha256
+        )
+        assertTrue("Expected Patch payload, got $selected", selected is DownloadPayload.Patch)
+        val patchPayload = selected as DownloadPayload.Patch
+        assertEquals(installedLongCode, patchPayload.sourceVersionCode)
+        assertEquals(remoteLongCode, patchPayload.targetVersionCode)
+
+        // Installed 64-bit version must NOT falsely trigger an update for a lower 32-bit release code (20)
+        val lowReleaseJson = releaseJson.replace("\"code\": $remoteLongCode", "\"code\": 20")
+        val (lowUrl, _) = startSignedServer(lowReleaseJson)
+        val lowResult = UpdateChecker(
+            httpClient = client,
+            releaseUrl = lowUrl,
+            pinnedManifestKeys = testPinnedKeys,
+            sdkInt = 28,
+            installedVersionCode = installedLongCode,
+            installedVersionName = "2.0.2-major"
+        ).checkForUpdate()
+        assertTrue("Installed > Int.MAX_VALUE must treat code=20 as UpToDate, got $lowResult", lowResult is UpdateCheckResult.UpToDate)
+        assertEquals(installedLongCode, (lowResult as UpdateCheckResult.UpToDate).installedVersionCode)
+        assertEquals(20L, lowResult.remoteVersionCode)
+    }
 }

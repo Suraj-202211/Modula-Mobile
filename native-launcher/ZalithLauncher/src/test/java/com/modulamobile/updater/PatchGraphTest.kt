@@ -6,8 +6,8 @@ import org.junit.Test
 class PatchGraphTest {
 
     private fun edge(
-        from: Int,
-        to: Int,
+        from: Long,
+        to: Long,
         size: Long,
         srcSha: String = "sha_v$from",
         tgtSha: String = "sha_v$to",
@@ -31,8 +31,8 @@ class PatchGraphTest {
         assertNotNull(result)
         assertEquals(1, result!!.path.size)
         assertEquals(10_000_000L, result.totalBytes)
-        assertEquals(22, result.path[0].fromVersionCode)
-        assertEquals(23, result.path[0].toVersionCode)
+        assertEquals(22L, result.path[0].fromVersionCode)
+        assertEquals(23L, result.path[0].toVersionCode)
     }
 
     // 2. v21 -> v22 -> v23
@@ -51,7 +51,7 @@ class PatchGraphTest {
     // 3. v0 -> v1 -> ... -> v50
     @Test
     fun testChain_v0_to_v50() {
-        val patches = (0 until 50).map { i ->
+        val patches = (0L until 50L).map { i ->
             edge(i, i + 1, 100_000)
         }
         val result = PatchGraph.findBestPath(0, 50, "sha_v0", "sha_v50", patches)
@@ -63,7 +63,7 @@ class PatchGraphTest {
     // 4. Long chain with no artificial limit (100 hops)
     @Test
     fun testLongChainNoArtificialLimit_100_hops() {
-        val patches = (1..100).map { i ->
+        val patches = (1L..100L).map { i ->
             edge(i, i + 1, 50_000)
         }
         val result = PatchGraph.findBestPath(1, 101, "sha_v1", "sha_v101", patches)
@@ -84,10 +84,10 @@ class PatchGraphTest {
         assertNotNull(result)
         assertEquals(2, result!!.path.size)
         assertEquals(11_000_000L, result.totalBytes)
-        assertEquals(1, result.path[0].fromVersionCode)
-        assertEquals(2, result.path[0].toVersionCode)
-        assertEquals(2, result.path[1].fromVersionCode)
-        assertEquals(5, result.path[1].toVersionCode)
+        assertEquals(1L, result.path[0].fromVersionCode)
+        assertEquals(2L, result.path[0].toVersionCode)
+        assertEquals(2L, result.path[1].fromVersionCode)
+        assertEquals(5L, result.path[1].toVersionCode)
     }
 
     // 6. Equal-size paths choose fewer hops
@@ -102,8 +102,8 @@ class PatchGraphTest {
         assertNotNull(result)
         assertEquals(10_000_000L, result!!.totalBytes)
         assertEquals("Tie breaker must pick fewer hops", 1, result.path.size)
-        assertEquals(1, result.path[0].fromVersionCode)
-        assertEquals(3, result.path[0].toVersionCode)
+        assertEquals(1L, result.path[0].fromVersionCode)
+        assertEquals(3L, result.path[0].toVersionCode)
     }
 
     // 7. Missing edge (path impossible)
@@ -229,10 +229,10 @@ class PatchGraphTest {
         assertNotNull(result)
         assertEquals(13_000_000L, result!!.totalBytes)
         assertEquals(2, result.path.size)
-        assertEquals(1, result.path[0].fromVersionCode)
-        assertEquals(3, result.path[0].toVersionCode)
-        assertEquals(3, result.path[1].fromVersionCode)
-        assertEquals(4, result.path[1].toVersionCode)
+        assertEquals(1L, result.path[0].fromVersionCode)
+        assertEquals(3L, result.path[0].toVersionCode)
+        assertEquals(3L, result.path[1].fromVersionCode)
+        assertEquals(4L, result.path[1].toVersionCode)
     }
 
     // 16. Production route verification: v24 (1.0.24) -> v26 (1.0.26)
@@ -260,8 +260,8 @@ class PatchGraphTest {
         assertNotNull(result)
         assertEquals(1, result!!.path.size)
         assertEquals(patch24to26Size, result.totalBytes)
-        assertEquals(24, result.path[0].fromVersionCode)
-        assertEquals(26, result.path[0].toVersionCode)
+        assertEquals(24L, result.path[0].fromVersionCode)
+        assertEquals(26L, result.path[0].toVersionCode)
 
         val payload = PatchGraph.selectPayload(
             installedVersionCode = 24,
@@ -278,8 +278,8 @@ class PatchGraphTest {
         val patchPayload = payload as DownloadPayload.Patch
         assertEquals(patch24to26Size, patchPayload.sizeBytes)
         assertEquals(patch24to26Sha, patchPayload.sha256)
-        assertEquals(24, patchPayload.sourceVersionCode)
-        assertEquals(26, patchPayload.targetVersionCode)
+        assertEquals(24L, patchPayload.sourceVersionCode)
+        assertEquals(26L, patchPayload.targetVersionCode)
     }
 }
 

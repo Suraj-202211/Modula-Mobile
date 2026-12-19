@@ -85,12 +85,12 @@ class ManifestTest {
             PatchEntry(1, 2, "https://ex.com/p1_new.patch", 400, "sha2", "src1", "tgt1") // updated edge
         )
         // Deduplicate by fromVersionCode + toVersionCode keeping latest/cheapest
-        val deduplicated = mutableMapOf<Pair<Int, Int>, PatchEntry>()
+        val deduplicated = mutableMapOf<Pair<Long, Long>, PatchEntry>()
         for (e in rawEdges) {
             deduplicated[Pair(e.fromVersionCode, e.toVersionCode)] = e
         }
         assertEquals(1, deduplicated.size)
-        assertEquals(400L, deduplicated[Pair(1, 2)]!!.patchSizeBytes)
+        assertEquals(400L, deduplicated[Pair(1L, 2L)]!!.patchSizeBytes)
     }
 
     // 5. Corrupt metadata handled safely
@@ -127,8 +127,8 @@ class ManifestTest {
             PatchEntry(2, 5, "url", 100, "sha", "s", "t")
         )
         val sorted = list.sortedWith(compareBy({ it.toVersionCode }, { it.fromVersionCode }))
-        assertEquals(2, sorted[0].toVersionCode)
-        assertEquals(5, sorted[1].toVersionCode)
-        assertEquals(10, sorted[2].toVersionCode)
+        assertEquals(2L, sorted[0].toVersionCode)
+        assertEquals(5L, sorted[1].toVersionCode)
+        assertEquals(10L, sorted[2].toVersionCode)
     }
 }

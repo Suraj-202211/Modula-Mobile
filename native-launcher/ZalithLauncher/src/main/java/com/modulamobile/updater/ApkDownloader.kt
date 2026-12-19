@@ -86,7 +86,7 @@ class ApkDownloader @Inject constructor(
         }
 
         Log.d("OTA-VERIFY", "[OTA-VERIFY] Verifying Full APK signature")
-        if (!SignatureVerifier.verifySignatures(context, downloadFile)) {
+        if (!SignatureVerifier.verifySignatures(context, downloadFile, payload.sha256)) {
             Log.e("OTA-VERIFY", "[OTA-VERIFY] Full APK signing certificate verification failed")
             downloadFile.delete()
             throw IOException("Full APK signing certificate verification failed")
@@ -227,7 +227,7 @@ class ApkDownloader @Inject constructor(
     private suspend fun applyPatchAndVerify(
         sourceApkFile: File,
         patchFile: File,
-        expectedSourceVersionCode: Int,
+        expectedSourceVersionCode: Long,
         expectedSourceSha: String,
         expectedPatchSha: String,
         expectedTargetSha: String,
@@ -310,7 +310,7 @@ class ApkDownloader @Inject constructor(
 
         if (verifySignature) {
             Log.d("OTA-VERIFY", "[OTA-VERIFY] Final APK signature verification starting")
-            val sigMatch = SignatureVerifier.verifySignatures(context, targetApkFile)
+            val sigMatch = SignatureVerifier.verifySignatures(context, targetApkFile, expectedTargetSha)
             Log.d("OTA-VERIFY", "[OTA-VERIFY] Signature verification result = $sigMatch")
 
             if (!sigMatch) {

@@ -130,7 +130,7 @@ fun AutoUpdaterScreen(
                     android.util.Log.d("UPDATE", "[UPDATE] Result APK SHA-256 verified")
                     
                     statusText = "Verifying signature..."
-                    if (!com.modulamobile.updater.SignatureVerifier.verifySignatures(context, finalApkFile)) {
+                    if (!com.modulamobile.updater.SignatureVerifier.verifySignatures(context, finalApkFile, expectedApkSha256)) {
                         throw Exception("Signing certificate mismatch")
                     }
                     android.util.Log.d("UPDATE", "[UPDATE] Signing certificate verified")
@@ -138,7 +138,9 @@ fun AutoUpdaterScreen(
                     val gateDecision = com.modulamobile.security.ApkInstallGate.verifyBeforeInstall(
                         context = context,
                         apkFile = finalApkFile,
-                        expectedVersionCode = info.versionCode
+                        expectedApkSha256 = expectedApkSha256,
+                        expectedVersionCode = info.versionCode,
+                        expectedVersionName = info.versionName.ifBlank { null }
                     )
                     if (gateDecision is com.modulamobile.security.TrustDecision.Rejected) {
                         android.util.Log.e("UPDATE", "[UPDATE] Pre-install trust gate rejected APK: ${gateDecision.reason} - ${gateDecision.details}")
@@ -237,7 +239,7 @@ private fun installApk(context: Context, apkFile: File) {
 }
 
 private fun verifySha256(file: File, expectedHash: String?): Boolean {
-    if (expectedHash == null) return true // skip check if hash is not provided
+    if (expectedHash.isNullOrBlank()) return false
     val digest = java.security.MessageDigest.getInstance("SHA-256")
     file.inputStream().use {
         val buffer = ByteArray(8192)

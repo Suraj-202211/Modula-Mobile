@@ -35,7 +35,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class RemoteData(
     @SerialName("code")
-    val code: Int,
+    val code: Long,
     @SerialName("version")
     val version: String,
     @SerialName("created_at")
@@ -108,11 +108,11 @@ data class RemoteData(
         @SerialName("patch_sha256")
         val patchSha256: String? = null,
         @SerialName("patch_from_version_code")
-        val patchForVersionCode: Int? = null,
+        val patchForVersionCode: Long? = null,
         @SerialName("patch_for_version_code") // Keep legacy name if present
-        val patchForVersionCodeLegacy: Int? = null,
+        val patchForVersionCodeLegacy: Long? = null,
         @SerialName("patch_to_version_code")
-        val patchToVersionCode: Int? = null,
+        val patchToVersionCode: Long? = null,
         @SerialName("patch_from_sha256")
         val patchFromSha256: String? = null,
         @SerialName("patch_to_sha256")

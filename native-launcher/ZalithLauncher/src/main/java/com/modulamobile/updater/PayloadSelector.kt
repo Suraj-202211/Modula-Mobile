@@ -18,18 +18,18 @@ object PayloadSelector {
     fun selectPayload(context: Context, info: UpdateInfo): DownloadPayload {
         val pm = context.packageManager
         var installedVersionName = BuildConfig.VERSION_NAME
-        val installedVersionCode = try {
+        val installedVersionCode: Long = try {
             val pkgInfo = pm.getPackageInfo(context.packageName, 0)
             installedVersionName = pkgInfo.versionName ?: BuildConfig.VERSION_NAME
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                pkgInfo.longVersionCode.toInt()
+                pkgInfo.longVersionCode
             } else {
                 @Suppress("DEPRECATION")
-                pkgInfo.versionCode
+                pkgInfo.versionCode.toLong()
             }
         } catch (e: Exception) {
             Log.e(TAG, "Failed to get installed version code", e)
-            -1
+            -1L
         }
         
         val sourceDir = context.applicationInfo?.sourceDir

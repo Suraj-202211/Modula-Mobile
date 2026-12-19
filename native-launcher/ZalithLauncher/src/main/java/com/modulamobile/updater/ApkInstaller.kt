@@ -18,8 +18,8 @@ import javax.inject.Singleton
 
 sealed class PendingInstallResult {
     object None : PendingInstallResult()
-    data class Success(val installedVersionCode: Int, val installedVersionName: String) : PendingInstallResult()
-    data class Failed(val targetVersionCode: Int, val installedVersionCode: Int) : PendingInstallResult()
+    data class Success(val installedVersionCode: Long, val installedVersionName: String) : PendingInstallResult()
+    data class Failed(val targetVersionCode: Long, val installedVersionCode: Long) : PendingInstallResult()
 }
 
 @Singleton
@@ -194,7 +194,12 @@ class ApkInstaller @Inject constructor(
         }
     }
 
-    fun install(apkFile: File, targetVersionCode: Int, targetVersionName: String = "") {
+    fun install(
+        apkFile: File,
+        targetVersionCode: Long,
+        expectedApkSha256: String,
+        targetVersionName: String = ""
+    ) {
         val fileSize = apkFile.length()
         Log.d(TAG, "[$TAG] INSTALL STAGE = BEGIN: path=${apkFile.absolutePath}, size=$fileSize bytes, targetCode=$targetVersionCode, targetName=$targetVersionName")
 
@@ -216,40 +221,22 @@ class ApkInstaller @Inject constructor(
             throw java.io.IOException(msg)
         }
 
-        // Validate package metadata if feasible
-        val archiveInfo = try {
-            context.packageManager.getPackageArchiveInfo(apkFile.absolutePath, 0)
-        } catch (e: Exception) {
-            Log.w(TAG, "[$TAG] Failed reading packageArchiveInfo: ${e.message}")
-            null
-        } ?: throw SecurityException("Failed to parse APK metadata for ${apkFile.name}")
-
-        val filePackageName = archiveInfo?.packageName.orEmpty()
-        val fileVersionCode = if (archiveInfo != null) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                archiveInfo.longVersionCode.toInt()
-            } else {
-                @Suppress("DEPRECATION")
-                archiveInfo.versionCode
-            }
-        } else -1
-        Log.d(TAG, "[$TAG] INSTALL STAGE = METADATA: filePackage=$filePackageName, fileCode=$fileVersionCode, targetCode=$targetVersionCode")
-
-        if (filePackageName != context.packageName) {
-            val msg = "APK package mismatch: expected=${context.packageName}, actual=$filePackageName"
+        val gateDecision = com.modulamobile.security.ApkInstallGate.verifyBeforeInstall(
+            context = context,
+            apkFile = apkFile,
+            expectedApkSha256 = expectedApkSha256,
+            expectedVersionCode = targetVersionCode.takeIf { it > 0L },
+            expectedVersionName = targetVersionName.ifBlank { null }
+        )
+        if (gateDecision is com.modulamobile.security.TrustDecision.Rejected) {
+            val msg = "APK install rejected by trust gate: ${gateDecision.reason} - ${gateDecision.details}"
             Log.e(TAG, "[$TAG] INSTALL STAGE = REJECTED: $msg")
             throw SecurityException(msg)
         }
 
-        if (targetVersionCode > 0 && fileVersionCode != targetVersionCode) {
-            val msg = "APK metadata mismatch: target=$targetVersionCode, file=$fileVersionCode"
-            Log.e(TAG, "[$TAG] INSTALL STAGE = REJECTED: $msg")
-            throw SecurityException(msg)
-        }
-
-        // Persist pending-install state (unchanged)
+        // Persist pending-install state
         prefs.edit()
-            .putInt(KEY_PENDING_VERSION_CODE, targetVersionCode)
+            .putLong(KEY_PENDING_VERSION_CODE, targetVersionCode)
             .putString(KEY_PENDING_VERSION_NAME, targetVersionName)
             .putString(KEY_PENDING_APK_PATH, apkFile.absolutePath)
             .apply()
@@ -274,6 +261,22 @@ class ApkInstaller @Inject constructor(
                 session.fsync(out)
             }
             Log.d(TAG, "[$TAG] INSTALL STAGE = SESSION_WRITTEN: sessionId=$sessionId")
+
+            // Verify staged PackageInstaller.Session directly inside the gate (single-pass chunk-pinned SHA-256 + apksig)
+            val sessionGateDecision = com.modulamobile.security.ApkInstallGate.verifyStagedSessionBeforeCommit(
+                context = context,
+                session = session,
+                apkSizeBytes = fileSize,
+                expectedTargetSha256 = expectedApkSha256,
+                expectedVersionCode = targetVersionCode.takeIf { it > 0L },
+                expectedVersionName = targetVersionName.ifBlank { null }
+            )
+            if (sessionGateDecision is com.modulamobile.security.TrustDecision.Rejected) {
+                val msg = "Staged full-APK session rejected by trust gate: ${sessionGateDecision.reason} - ${sessionGateDecision.details}"
+                Log.e(TAG, "[$TAG] INSTALL STAGE = REJECTED: $msg")
+                throw SecurityException(msg)
+            }
+            Log.d(TAG, "[$TAG] INSTALL STAGE = SESSION_VERIFIED: sessionId=$sessionId")
 
             val piFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_MUTABLE
@@ -317,7 +320,7 @@ class ApkInstaller @Inject constructor(
         sourceApkFile: File,
         patchFile: File,
         expectedTargetSha256: String,
-        targetVersionCode: Int,
+        targetVersionCode: Long,
         targetVersionName: String = ""
     ) {
         if (!sourceApkFile.isFile || !sourceApkFile.canRead()) {
@@ -328,7 +331,7 @@ class ApkInstaller @Inject constructor(
         }
 
         prefs.edit()
-            .putInt(KEY_PENDING_VERSION_CODE, targetVersionCode)
+            .putLong(KEY_PENDING_VERSION_CODE, targetVersionCode)
             .putString(KEY_PENDING_VERSION_NAME, targetVersionName)
             .remove(KEY_PENDING_APK_PATH)
             .apply()
@@ -366,11 +369,18 @@ class ApkInstaller @Inject constructor(
                 }
             }.apply { start() }
 
+            var stagedBytes = 0L
             var consumerError: Throwable? = null
             try {
                 session.openWrite("base.apk", 0, -1).use { out ->
                     android.os.ParcelFileDescriptor.AutoCloseInputStream(pipeRead).use { input ->
-                        input.copyTo(out, bufferSize = 64 * 1024)
+                        val buf = ByteArray(64 * 1024)
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n <= 0) break
+                            out.write(buf, 0, n)
+                            stagedBytes += n
+                        }
                     }
                     session.fsync(out)
                 }
@@ -401,36 +411,21 @@ class ApkInstaller @Inject constructor(
             if (patchResult != 0) {
                 throw java.io.IOException("Streaming bsdiff returned non-zero code: $patchResult")
             }
-            Log.d(TAG, "[$TAG] STREAM STAGE = SESSION_WRITTEN: sessionId=$sessionId")
+            Log.d(TAG, "[$TAG] STREAM STAGE = SESSION_WRITTEN: sessionId=$sessionId, stagedBytes=$stagedBytes")
 
-            // Verify staged APK SHA-256 and v1/v2/v3 signature via session.openRead() before commit
-            var stagedBytes = 0L
-            val digest = java.security.MessageDigest.getInstance("SHA-256")
-            session.openRead("base.apk").use { stagedIn ->
-                val buf = ByteArray(64 * 1024)
-                while (true) {
-                    val n = stagedIn.read(buf)
-                    if (n <= 0) break
-                    digest.update(buf, 0, n)
-                    stagedBytes += n
-                }
-            }
-            val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
-            val stagedFingerprints = com.modulamobile.security.ApkInstallGate.verifyStagedSessionSignatures(
-                session = session,
-                apkSizeBytes = stagedBytes
-            )
-            val gateDecision = com.modulamobile.security.ApkInstallGate.verifyStreamingBeforeCommit(
+            // Verify staged APK SHA-256 and v1/v2/v3 signature via gate-owned chunk-pinned session reads before commit
+            val gateDecision = com.modulamobile.security.ApkInstallGate.verifyStagedSessionBeforeCommit(
                 context = context,
+                session = session,
+                apkSizeBytes = stagedBytes,
                 expectedTargetSha256 = expectedTargetSha256,
-                actualStagedSha256 = actualSha,
-                stagedArchiveFingerprints = stagedFingerprints,
-                expectedVersionCode = targetVersionCode
+                expectedVersionCode = targetVersionCode,
+                expectedVersionName = targetVersionName.ifBlank { null }
             )
             if (gateDecision is com.modulamobile.security.TrustDecision.Rejected) {
                 throw SecurityException("Streaming install rejected by trust gate: ${gateDecision.reason} - ${gateDecision.details}")
             }
-            Log.d(TAG, "[$TAG] STREAM STAGE = SHA256_AND_GATE_VERIFIED: $actualSha")
+            Log.d(TAG, "[$TAG] STREAM STAGE = SHA256_AND_GATE_VERIFIED")
 
             val piFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_MUTABLE
@@ -463,8 +458,8 @@ class ApkInstaller @Inject constructor(
      * Checks if a previous install was initiated and evaluates its outcome using dynamic PackageManager version.
      */
     fun checkPendingInstallResult(): PendingInstallResult {
-        val targetVersionCode = prefs.getInt(KEY_PENDING_VERSION_CODE, 0)
-        if (targetVersionCode <= 0) {
+        val targetVersionCode = (prefs.all[KEY_PENDING_VERSION_CODE] as? Number)?.toLong() ?: 0L
+        if (targetVersionCode <= 0L) {
             return PendingInstallResult.None
         }
 

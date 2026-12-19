@@ -40,9 +40,9 @@ enum class OtaErrorCode(val code: String, val userMessage: String) {
 @Serializable
 data class PatchEntry(
     @SerialName("fromVersionCode")
-    val fromVersionCode: Int,
+    val fromVersionCode: Long,
     @SerialName("toVersionCode")
-    val toVersionCode: Int,
+    val toVersionCode: Long,
     @SerialName("patchUrl")
     val patchUrl: String,
     @SerialName("patchSizeBytes")
@@ -66,7 +66,7 @@ data class PatchIndex(
 @Serializable
 data class UpdateInfo(
     @SerialName("versionCode")
-    val versionCode: Int,
+    val versionCode: Long,
     @SerialName("versionName")
     val versionName: String,
     @SerialName("releaseNotes")
@@ -90,9 +90,9 @@ data class UpdateInfo(
     @SerialName("patchSha256")
     val patchSha256: String? = null,
     @SerialName("patchFromVersionCode")
-    val patchFromVersionCode: Int? = null,
+    val patchFromVersionCode: Long? = null,
     @SerialName("patchToVersionCode")
-    val patchToVersionCode: Int? = null,
+    val patchToVersionCode: Long? = null,
     @SerialName("patchFromSha256")
     val patchFromSha256: String? = null,
     @SerialName("patchToSha256")
@@ -110,8 +110,8 @@ sealed class DownloadPayload {
         override val url: String,
         override val sizeBytes: Long,
         override val sha256: String,
-        val sourceVersionCode: Int,
-        val targetVersionCode: Int = 0,
+        val sourceVersionCode: Long,
+        val targetVersionCode: Long = 0L,
         val sourceSha256: String,
         val targetSha256: String = ""
     ) : DownloadPayload()
@@ -121,14 +121,14 @@ sealed class DownloadPayload {
         override val sizeBytes: Long = patches.sumOf { it.patchSizeBytes },
         override val url: String = patches.firstOrNull()?.patchUrl ?: "",
         override val sha256: String = patches.lastOrNull()?.targetSha256 ?: "",
-        val targetVersionCode: Int = patches.lastOrNull()?.toVersionCode ?: 0
+        val targetVersionCode: Long = patches.lastOrNull()?.toVersionCode ?: 0L
     ) : DownloadPayload()
 
     data class FullApk(
         override val url: String,
         override val sizeBytes: Long,
         override val sha256: String,
-        val targetVersionCode: Int = 0
+        val targetVersionCode: Long = 0L
     ) : DownloadPayload()
 }
 
@@ -151,14 +151,14 @@ data class PostInstallNotification(
 sealed class UpdateCheckResult {
     data class UpdateAvailable(
         val info: UpdateInfo,
-        val installedVersionCode: Int,
+        val installedVersionCode: Long,
         val installedVersionName: String
     ) : UpdateCheckResult()
 
     data class UpToDate(
-        val installedVersionCode: Int,
+        val installedVersionCode: Long,
         val installedVersionName: String,
-        val remoteVersionCode: Int,
+        val remoteVersionCode: Long,
         val remoteVersionName: String
     ) : UpdateCheckResult()
 
@@ -225,7 +225,7 @@ sealed class UpdateState {
         val info: UpdateInfo
     ) : UpdateState()
     data class Success(
-        val installedVersionCode: Int
+        val installedVersionCode: Long
     ) : UpdateState()
     data class Failed(
         val info: UpdateInfo?,

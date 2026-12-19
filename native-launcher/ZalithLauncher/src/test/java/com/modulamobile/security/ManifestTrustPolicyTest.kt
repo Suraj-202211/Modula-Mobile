@@ -10,8 +10,8 @@ class ManifestTrustPolicyTest {
     private fun generateTestKey(
         keyId: String,
         status: ManifestKeyStatus = ManifestKeyStatus.ACTIVE,
-        minVersionCode: Int = 1,
-        maxVersionCode: Int? = null
+        minVersionCode: Long = 1L,
+        maxVersionCode: Long? = null
     ): Pair<Ed25519Sign, PinnedManifestKey> {
         val keyPair = Ed25519Sign.KeyPair.newKeyPair()
         val signer = Ed25519Sign(keyPair.privateKey)
@@ -214,7 +214,7 @@ class ManifestTrustPolicyTest {
         val key = ManifestTrustPolicy.PINNED_KEYS["modula-ota-2026-k1"]
         assertNotNull("Expected provisioned production manifest key modula-ota-2026-k1", key)
         assertEquals(ManifestKeyStatus.ACTIVE, key!!.status)
-        assertEquals(1, key.minVersionCode)
+        assertEquals(1L, key.minVersionCode)
         assertEquals(
             ManifestTrustPolicy.ED25519_PUBLIC_KEY_BYTES,
             ManifestTrustPolicy.decodeEd25519PublicKey(key.publicKeyBase64).size

@@ -517,7 +517,9 @@ class MainActivity : BaseAppCompatActivity() {
                     operation = launcherUpgradeViewModel.operation,
                     onChanged = { launcherUpgradeViewModel.operation = it },
                     onIgnoredClick = { ver ->
-                        AllSettings.lastIgnoredVersion.save(ver)
+                        ver.takeIf { it in 1L..Int.MAX_VALUE.toLong() }?.toInt()?.let {
+                            AllSettings.lastIgnoredVersion.save(it)
+                        }
                     },
                     onLinkClick = { eventViewModel.sendEvent(EventViewModel.Event.OpenLink(it)) }
                 )
