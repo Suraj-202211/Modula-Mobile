@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<network-security-config xmlns:tools="http://schemas.android.com/tools">
-    <base-config
-        cleartextTrafficPermitted="true"
-        tools:ignore="InsecureBaseConfiguration" />
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <!-- Loopback-only exception for local offline Yggdrasil server & authlib-injector -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">localhost</domain>
+        <domain includeSubdomains="false">127.0.0.1</domain>
+    </domain-config>
     <domain-config cleartextTrafficPermitted="false">
         <domain includeSubdomains="true">login.microsoftonline.com</domain>
         <domain includeSubdomains="true">login.live.com</domain>

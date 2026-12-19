@@ -453,8 +453,8 @@ class UpdateChecker private constructor(
             val file = selectPreferredFile(remoteData.files)
                 ?: return "Release metadata does not contain a universal (arch=all) APK."
             val url = file.uri.trim()
-            if (url.isBlank() || (!url.startsWith("https://", ignoreCase = true) && !url.startsWith("http://", ignoreCase = true))) {
-                return "Release metadata contains an invalid APK URL."
+            if (url.isBlank() || !url.startsWith("https://", ignoreCase = true)) {
+                return "Release metadata must use an HTTPS APK URL."
             }
             if (file.size <= 0L) {
                 return "Release metadata contains an invalid APK size (${file.size})."

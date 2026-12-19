@@ -418,10 +418,35 @@ fun tryGetFullServerUrl(baseUrl: String): String {
  * 修改自源代码：[HMCL Core: AuthlibInjectorServer.java](https://github.com/HMCL-dev/HMCL/blob/main/HMCLCore/src/main/java/org/jackhuang/hmcl/auth/authlibinjector/AuthlibInjectorServer.java#L90-#L96)
  * <br>原项目版权归原作者所有，遵循GPL v3协议
  */
-private fun addHttpsIfMissing(baseUrl: String): String {
-    return if (!baseUrl.startsWith("http://", true) && !baseUrl.startsWith("https://")) {
-        "https://$baseUrl".lowercase(Locale.ROOT)
-    } else baseUrl.lowercase(Locale.ROOT)
+internal fun addHttpsIfMissing(baseUrl: String): String {
+    val trimmed = baseUrl.trim()
+    require(trimmed.isNotEmpty()) { "Custom authentication server URL must not be blank." }
+    val candidate = if (trimmed.contains("://")) trimmed else "https://$trimmed"
+    val uri = try {
+        java.net.URI(candidate)
+    } catch (e: java.net.URISyntaxException) {
+        throw IllegalArgumentException("Malformed custom authentication server URL: $baseUrl", e)
+    }
+    val scheme = uri.scheme?.lowercase(Locale.ROOT)
+        ?: throw IllegalArgumentException("Custom authentication server URL is missing a scheme.")
+    val host = uri.host?.lowercase(Locale.ROOT)
+        ?: throw IllegalArgumentException("Custom authentication server URL is missing a valid host.")
+    if (uri.userInfo != null) {
+        throw IllegalArgumentException("Custom authentication server URLs must not contain user info.")
+    }
+    if (uri.port != -1 && uri.port !in 1..65535) {
+        throw IllegalArgumentException("Custom authentication server URL contains an invalid port: ${uri.port}.")
+    }
+    when (scheme) {
+        "https" -> Unit
+        "http" -> {
+            if (host != "localhost" && host != "127.0.0.1") {
+                throw IllegalArgumentException("Custom authentication server URLs must use HTTPS.")
+            }
+        }
+        else -> throw IllegalArgumentException("Unsupported URL scheme for custom authentication server: $scheme.")
+    }
+    return candidate.lowercase(Locale.ROOT)
 }
 
 /**
