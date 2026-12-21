@@ -406,6 +406,22 @@ fun HomeScreen(
                 }
             }
         }
+
+        // Upstream GPLv3 Section 7 attribution notice
+        item(key = "upstream_attribution") {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp, bottom = 12.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "Unofficial Modified Versions",
+                    style = LiteFlowTypography.label,
+                    color = LiteFlowColors.TextMuted
+                )
+            }
+        }
     }
 }
 
