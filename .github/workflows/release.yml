@@ -396,16 +396,15 @@ jobs:
           retention-days: 1
 
   # ============================================================================
-  # JOB 3: Protected Publication Gate (Requires Human Approval Environment)
+  # JOB 3: Protected Manifest Signing & Verification (Read-Only, Runs on Dry Run)
   # ============================================================================
-  publish-release:
-    name: Publish Release (Protected Environment)
+  sign-and-verify:
+    name: Sign & Verify Manifests (Protected Environment)
     needs: [validate-candidate, build-and-verify]
-    if: needs.validate-candidate.outputs.is_dry_run != 'true'
     runs-on: ubuntu-latest
     environment: production-release
     permissions:
-      contents: write
+      contents: read
 
     steps:
       - name: Checkout Trusted Security Tooling (Immutable SHA)
@@ -469,6 +468,111 @@ jobs:
             --target patches.json \
             --key-id "$KEY_ID" \
             --output release_assets/patches.json.sig
+
+          # Round-trip verify both signatures against the public key pinned in Android ManifestTrustPolicy.kt
+          PINNED_PUB_KEY=$(python -c "import re, sys; src = open('trusted-tooling/native-launcher/ZalithLauncher/src/main/java/com/modulamobile/security/ManifestTrustPolicy.kt', encoding='utf-8').read(); blocks = re.findall(r'PinnedManifestKey\(([^)]*)\)', src); matched = [re.findall(r'publicKeyBase64\s*=\s*\"([^\"]+)\"', b) for b in blocks if re.search(r'keyId\s*=\s*\"' + re.escape('$KEY_ID') + r'\"', b)]; sys.exit('ERROR: expected exactly 1 PinnedManifestKey entry for $KEY_ID, found ' + str(len(matched))) if len(matched) != 1 else (sys.exit('ERROR: expected exactly 1 publicKeyBase64 in $KEY_ID entry, found ' + str(len(matched[0]))) if len(matched[0]) != 1 else print(matched[0][0]))")
+          python trusted-tooling/scripts/sign_manifest.py verify \
+            --input release_assets/release.json \
+            --sig release_assets/release.json.sig \
+            --target release.json \
+            --public-key "$PINNED_PUB_KEY" \
+            --key-id "$KEY_ID"
+
+          python trusted-tooling/scripts/sign_manifest.py verify \
+            --input release_assets/patches.json \
+            --sig release_assets/patches.json.sig \
+            --target patches.json \
+            --public-key "$PINNED_PUB_KEY" \
+            --key-id "$KEY_ID"
+
+      - name: Upload Signed Release Artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-signed-assets
+          path: release_assets/
+          retention-days: 1
+
+  # ============================================================================
+  # JOB 4: Protected Publication Gate (Requires Human Approval Environment)
+  # ============================================================================
+  publish-release:
+    name: Publish Release (Protected Environment)
+    needs: [validate-candidate, sign-and-verify]
+    if: needs.validate-candidate.outputs.is_dry_run != 'true'
+    runs-on: ubuntu-latest
+    environment: production-release
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout Trusted Security Tooling (Immutable SHA)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.validate-candidate.outputs.trusted_tooling_sha }}
+          path: trusted-tooling
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.11'
+
+      - name: Download Signed Release Artifacts
+        uses: actions/download-artifact@fa0a91b85d4f404e444e00e005971372dc801d16 # v4.1.8
+        with:
+          name: release-signed-assets
+          path: release_assets/
+
+      - name: Re-Verify Downloaded Artifacts Before Publication
+        env:
+          MODULA_MANIFEST_KEY_ID: ${{ secrets.MODULA_MANIFEST_KEY_ID }}
+        run: |
+          VERSION="${{ needs.validate-candidate.outputs.version }}"
+          COMMIT="${{ needs.validate-candidate.outputs.candidate_sha }}"
+          APK_PATH="release_assets/launcher-v${VERSION}.apk"
+          KEY_ID="$MODULA_MANIFEST_KEY_ID"
+
+          if [ -z "$KEY_ID" ]; then
+            echo "::error::Missing required secret MODULA_MANIFEST_KEY_ID."
+            exit 1
+          fi
+
+          for required_file in \
+            "$APK_PATH" \
+            "release_assets/release.json" \
+            "release_assets/patches.json" \
+            "release_assets/build_provenance.json" \
+            "release_assets/release.json.sig" \
+            "release_assets/patches.json.sig"; do
+            if [ ! -f "$required_file" ]; then
+              echo "::error::Missing required release artifact: $required_file"
+              exit 1
+            fi
+          done
+
+          python trusted-tooling/scripts/generate_build_provenance.py \
+            --apk "$APK_PATH" \
+            --commit "$COMMIT" \
+            --output release_assets/build_provenance.json \
+            --verify
+
+          python trusted-tooling/scripts/verify_apk_signature.py "$APK_PATH" \
+            --version-name "$VERSION"
+
+          python -m pip install --quiet cryptography
+          PINNED_PUB_KEY=$(python -c "import re, sys; src = open('trusted-tooling/native-launcher/ZalithLauncher/src/main/java/com/modulamobile/security/ManifestTrustPolicy.kt', encoding='utf-8').read(); blocks = re.findall(r'PinnedManifestKey\(([^)]*)\)', src); matched = [re.findall(r'publicKeyBase64\s*=\s*\"([^\"]+)\"', b) for b in blocks if re.search(r'keyId\s*=\s*\"' + re.escape('$KEY_ID') + r'\"', b)]; sys.exit('ERROR: expected exactly 1 PinnedManifestKey entry for $KEY_ID, found ' + str(len(matched))) if len(matched) != 1 else (sys.exit('ERROR: expected exactly 1 publicKeyBase64 in $KEY_ID entry, found ' + str(len(matched[0]))) if len(matched[0]) != 1 else print(matched[0][0]))")
+          python trusted-tooling/scripts/sign_manifest.py verify \
+            --input release_assets/release.json \
+            --sig release_assets/release.json.sig \
+            --target release.json \
+            --public-key "$PINNED_PUB_KEY" \
+            --key-id "$KEY_ID"
+
+          python trusted-tooling/scripts/sign_manifest.py verify \
+            --input release_assets/patches.json \
+            --sig release_assets/patches.json.sig \
+            --target patches.json \
+            --public-key "$PINNED_PUB_KEY" \
+            --key-id "$KEY_ID"
 
       - name: Create GitHub Release & Upload Assets
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
