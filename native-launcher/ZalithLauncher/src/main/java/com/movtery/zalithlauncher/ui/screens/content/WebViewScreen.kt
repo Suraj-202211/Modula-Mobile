@@ -20,10 +20,14 @@ package com.movtery.zalithlauncher.ui.screens.content
 
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
+import android.os.Build
 import android.webkit.CookieManager
+import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import java.net.URI
+import java.util.Locale
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -56,6 +60,25 @@ import com.movtery.zalithlauncher.utils.string.isNotEmptyOrBlank
 import com.movtery.zalithlauncher.viewmodel.EventViewModel
 import com.movtery.zalithlauncher.viewmodel.ScreenBackStackViewModel
 import org.apache.commons.io.FileUtils
+
+/**
+ * Validates that a URL is a well-formed HTTPS URL with a non-blank host
+ * suitable for loading inside [WebViewScreen].
+ */
+internal fun isAllowedWebViewUrl(url: String?): Boolean {
+    val trimmed = url?.trim().orEmpty()
+    if (trimmed.isEmpty()) return false
+    val uri = try {
+        URI(trimmed)
+    } catch (_: Exception) {
+        return false
+    }
+    val scheme = uri.scheme?.lowercase(Locale.ROOT) ?: return false
+    val host = uri.host?.trim().orEmpty()
+    if (scheme != "https" || host.isEmpty()) return false
+    if (uri.port != -1 && uri.port !in 1..65535) return false
+    return true
+}
 
 /**
  * 导航至WebViewScreen并访问特定网址
@@ -132,6 +155,20 @@ fun WebViewScreen(
                     factory = {
                         WebView(context).apply {
                             webViewClient = object : WebViewClient() {
+                                override fun shouldOverrideUrlLoading(
+                                    view: WebView?,
+                                    request: WebResourceRequest?
+                                ): Boolean {
+                                    val targetUrl = request?.url?.toString()
+                                    // Block non-HTTPS, malformed, javascript:, file://, content://, and intent:// navigations
+                                    return !isAllowedWebViewUrl(targetUrl)
+                                }
+
+                                @Deprecated("Deprecated in Java")
+                                override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
+                                    return !isAllowedWebViewUrl(url)
+                                }
+
                                 override fun onPageFinished(view: WebView?, url: String?) {
                                     super.onPageFinished(view, url)
                                     webUrl = url ?: ""
@@ -145,9 +182,22 @@ fun WebViewScreen(
                                 }
                             }
 
-                            settings.javaScriptEnabled = true
-                            settings.cacheMode = WebSettings.LOAD_NO_CACHE
-                            loadUrl(key.url)
+                            settings.apply {
+                                javaScriptEnabled = true
+                                cacheMode = WebSettings.LOAD_NO_CACHE
+                                allowFileAccess = false
+                                allowContentAccess = false
+                                mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                    safeBrowsingEnabled = true
+                                }
+                            }
+                            if (isAllowedWebViewUrl(key.url)) {
+                                loadUrl(key.url)
+                            } else {
+                                webUrl = ""
+                                isWebLoading = false
+                            }
                             webViewHolder.value = this
                         }
                     },

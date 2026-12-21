@@ -38,6 +38,48 @@ import com.movtery.zalithlauncher.game.account.yggdrasil.PlayerProfile
 import com.movtery.zalithlauncher.path.PathManager
 import java.io.File
 import java.io.InputStream
+import java.net.URI
+import java.util.Locale
+
+internal const val PLAYER_SKIN_ASSET_ORIGIN = "appassets.androidplatform.net"
+
+internal fun isAllowedPlayerSkinUrl(url: String?): Boolean {
+    val trimmed = url?.trim().orEmpty()
+    if (trimmed.isEmpty()) return false
+    val uri = try {
+        URI(trimmed)
+    } catch (_: Exception) {
+        return false
+    }
+    return uri.scheme?.lowercase(Locale.ROOT) == "https" &&
+        uri.host?.lowercase(Locale.ROOT) == PLAYER_SKIN_ASSET_ORIGIN
+}
+
+internal fun quoteJsString(value: String): String {
+    val sb = StringBuilder(value.length + 2)
+    sb.append('"')
+    for (ch in value) {
+        when (ch) {
+            '\\' -> sb.append("\\\\")
+            '"' -> sb.append("\\\"")
+            '\'' -> sb.append("\\'")
+            '\n' -> sb.append("\\n")
+            '\r' -> sb.append("\\r")
+            '\t' -> sb.append("\\t")
+            '\b' -> sb.append("\\b")
+            '\u000C' -> sb.append("\\f")
+            '\u2028' -> sb.append("\\u2028")
+            '\u2029' -> sb.append("\\u2029")
+            else -> if (ch < ' ') {
+                sb.append(String.format(Locale.ROOT, "\\u%04x", ch.code))
+            } else {
+                sb.append(ch)
+            }
+        }
+    }
+    sb.append('"')
+    return sb.toString()
+}
 
 @SuppressLint("SetJavaScriptEnabled")
 class PlayerSkin(
@@ -78,8 +120,8 @@ class PlayerSkin(
             settings.apply {
                 javaScriptEnabled = true
                 domStorageEnabled = true
-                allowFileAccess = true
-                allowContentAccess = true
+                allowFileAccess = false
+                allowContentAccess = false
                 loadWithOverviewMode = true
                 useWideViewPort = true
             }
@@ -88,6 +130,15 @@ class PlayerSkin(
             isVerticalScrollBarEnabled = false
             isHorizontalScrollBarEnabled = false
             webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                    return !isAllowedPlayerSkinUrl(request.url?.toString())
+                }
+
+                @Deprecated("Deprecated in Java")
+                override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
+                    return !isAllowedPlayerSkinUrl(url)
+                }
+
                 override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                     return assetLoader.shouldInterceptRequest(request.url)
                 }
@@ -125,13 +176,17 @@ class PlayerSkin(
             if (id.startsWith("http") || id.startsWith("data:")) id
             else AssetsUrlBuilder().append("skins").append("$id.png").toString()
         } ?: defaultSkin
-        webview?.evaluateJavascript("loadSkin('$jsUrl', '$modelString')", null)
+        val quotedUrl = quoteJsString(jsUrl)
+        val quotedModel = quoteJsString(modelString)
+        webview?.evaluateJavascript("loadSkin($quotedUrl, $quotedModel)", null)
     }
 
     fun loadSkin(inputStream: InputStream?, model: SkinModelType?) {
         inputStream?.asBase64Image()?.let { dataUrl ->
             val modelString = model.takeIf { it != SkinModelType.NONE }?.modelType ?: "auto-detect"
-            webview?.evaluateJavascript("loadSkin('$dataUrl', '$modelString')", null)
+            val quotedDataUrl = quoteJsString(dataUrl)
+            val quotedModel = quoteJsString(modelString)
+            webview?.evaluateJavascript("loadSkin($quotedDataUrl, $quotedModel)", null)
         } ?: run {
             loadSkin(skinId = null, model)
         }
@@ -144,13 +199,14 @@ class PlayerSkin(
                 .append("$id.png")
                 .toString()
         }
-        val jsUrl = path?.let { "'$it'" } ?: "null"
+        val jsUrl = path?.let { quoteJsString(it) } ?: "null"
         webview?.evaluateJavascript("loadCape($jsUrl)", null)
     }
 
     fun loadCape(inputStream: InputStream?) {
         inputStream?.asBase64Image()?.let { dataUrl ->
-            webview?.evaluateJavascript("loadCape('$dataUrl')", null)
+            val quotedDataUrl = quoteJsString(dataUrl)
+            webview?.evaluateJavascript("loadCape($quotedDataUrl)", null)
         } ?: run {
             loadCape(cape = null)
         }
