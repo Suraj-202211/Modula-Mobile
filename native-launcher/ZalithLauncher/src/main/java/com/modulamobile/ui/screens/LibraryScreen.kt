@@ -223,7 +223,7 @@ private fun LibraryCategoryTile(
     ) {
         Box(
             modifier = Modifier
-                .size(40.dp)
+                .size(46.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(iconTint.copy(alpha = 0.14f)),
             contentAlignment = Alignment.Center
@@ -232,7 +232,7 @@ private fun LibraryCategoryTile(
                 imageVector = icon,
                 contentDescription = title,
                 tint = iconTint,
-                modifier = Modifier.size(22.dp)
+                modifier = Modifier.size(26.dp)
             )
         }
         Spacer(modifier = Modifier.width(12.dp))

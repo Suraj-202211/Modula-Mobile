@@ -58,7 +58,7 @@ fun MoreScreen(
             MoreUtilityRow(
                 icon = Icons.Rounded.Person,
                 title = "Accounts",
-                subtitle = "Manage Local accounts and player skins",
+                subtitle = "Accounts and skins",
                 onClick = onOpenAccounts
             )
         }
@@ -66,20 +66,20 @@ fun MoreScreen(
             MoreUtilityRow(
                 icon = Icons.Rounded.Gamepad,
                 title = "Controls & Input",
-                subtitle = "Touch control layouts and input settings",
+                subtitle = "Touch layouts and input",
                 onClick = onOpenControls
             )
         }
 
         item {
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(4.dp))
             ModulaSectionHeader(title = "Launcher & Runtime")
         }
         item {
             MoreUtilityRow(
                 icon = Icons.Rounded.Settings,
                 title = "Settings",
-                subtitle = "Performance Mode, RAM, themes, and preferences",
+                subtitle = "Launcher preferences",
                 onClick = onOpenSettings
             )
         }
@@ -87,7 +87,7 @@ fun MoreScreen(
             MoreUtilityRow(
                 icon = Icons.Rounded.Memory,
                 title = "Java Runtimes",
-                subtitle = "Manage Java 8, 17, and 21 runtimes",
+                subtitle = "Java 8, 17, and 21",
                 onClick = onOpenJavaRuntimes
             )
         }
@@ -95,20 +95,20 @@ fun MoreScreen(
             MoreUtilityRow(
                 icon = Icons.Rounded.Tune,
                 title = "Renderer",
-                subtitle = "Graphics API and renderer configuration",
+                subtitle = "Graphics API settings",
                 onClick = onOpenRenderer
             )
         }
 
         item {
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(4.dp))
             ModulaSectionHeader(title = "Network, Diagnostics & Info")
         }
         item {
             MoreUtilityRow(
                 icon = Icons.Rounded.Groups,
                 title = "Multiplayer",
-                subtitle = "Terracotta peer-to-peer multiplayer",
+                subtitle = "Peer-to-peer multiplayer",
                 onClick = onOpenMultiplayer
             )
         }
@@ -116,7 +116,7 @@ fun MoreScreen(
             MoreUtilityRow(
                 icon = Icons.Rounded.Description,
                 title = "Logs",
-                subtitle = "View latest launcher and crash logs",
+                subtitle = "Launcher and crash logs",
                 onClick = onOpenLogs
             )
         }
@@ -133,7 +133,7 @@ fun MoreScreen(
             MoreUtilityRow(
                 icon = Icons.Rounded.Info,
                 title = "About & Updates",
-                subtitle = "Version info, licenses, and update check",
+                subtitle = "Version info and updates",
                 onClick = onOpenAbout
             )
         }
