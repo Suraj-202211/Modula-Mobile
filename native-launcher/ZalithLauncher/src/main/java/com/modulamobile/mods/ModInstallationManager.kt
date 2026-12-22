@@ -161,7 +161,7 @@ object ModInstallationManager {
             throw IllegalArgumentException("Mod file does not exist: ${modFile.name}")
         }
 
-        val originalBytes = modFile.readBytes()
+        val originalHash = computeSha1(modFile)
         val destFile: File = if (modFile.name.endsWith(".disabled", ignoreCase = true)) {
             File(modsDir, modFile.name.removeSuffix(".disabled"))
         } else {
@@ -177,9 +177,9 @@ object ModInstallationManager {
             throw IOException("Failed to rename ${modFile.name} to ${destFile.name}")
         }
 
-        // Byte-for-byte verification
-        val toggledBytes = destFile.readBytes()
-        if (!originalBytes.contentEquals(toggledBytes)) {
+        // Streaming SHA-1 verification (64 KB buffer, constant memory)
+        val toggledHash = computeSha1(destFile)
+        if (originalHash.isEmpty() || originalHash != toggledHash) {
             // Critical integrity rollback
             destFile.renameTo(modFile)
             throw IllegalStateException("Byte corruption detected during mod toggle of ${modFile.name}")
