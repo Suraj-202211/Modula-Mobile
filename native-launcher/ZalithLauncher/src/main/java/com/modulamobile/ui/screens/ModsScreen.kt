@@ -70,7 +70,7 @@ fun ModsScreen(
     val currentVersion by VersionsManager.currentVersion.collectAsState()
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    val themeAccentColor = LocalModulaColors.current.primary
+    val themeAccentColor = ModulaGreen
 
     var downloadTasks by remember { mutableStateOf<List<TitledTask>>(emptyList()) }
     var showVersionDialogForMod by remember { mutableStateOf<ModrinthMod?>(null) }
@@ -149,7 +149,12 @@ fun ModsScreen(
                             style = ModulaTypography.labelSmall
                         )
                     },
-                    modifier = Modifier.fillMaxWidth().height(50.dp).glass(GlassVariant.DARK, 12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(ModulaBgSurface)
+                        .border(1.dp, ModulaBorderSubtle, RoundedCornerShape(12.dp)),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = Color.Transparent,
                         unfocusedContainerColor = Color.Transparent,
@@ -695,7 +700,7 @@ fun InstalledModCard(
     onToggle: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val themeAccentColor = LocalModulaColors.current.primary
+    val themeAccentColor = ModulaGreen
     val modPath = mod.file.absolutePath
     val modIconBitmapState = produceState<androidx.compose.ui.graphics.ImageBitmap?>(
         initialValue = null,
@@ -977,7 +982,7 @@ fun RealModCard(mod: ModrinthMod, isInstalled: Boolean, onInstall: () -> Unit) {
         mod.downloads.toString()
     }
 
-    val themeAccentColor = LocalModulaColors.current.primary
+    val themeAccentColor = ModulaGreen
 
     GlassCard(
         variant = GlassVariant.DARK,
@@ -1084,7 +1089,7 @@ fun RealModCard(mod: ModrinthMod, isInstalled: Boolean, onInstall: () -> Unit) {
 
 @Composable
 fun ModpackCard(pack: ModrinthMod, onInstall: () -> Unit) {
-    val themeAccentColor = LocalModulaColors.current.primary
+    val themeAccentColor = ModulaGreen
     val downloadsFormatted = if (pack.downloads > 1000000) {
         String.format(java.util.Locale.US, "%.1fM", pack.downloads / 1000000.0)
     } else if (pack.downloads > 1000) {
