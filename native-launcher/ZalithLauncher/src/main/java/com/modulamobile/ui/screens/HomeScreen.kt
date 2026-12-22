@@ -32,8 +32,10 @@ import java.net.URL
 import com.modulamobile.ui.components.LiteCard
 import com.modulamobile.ui.components.LitePrimaryButton
 import com.modulamobile.ui.components.LiteStatusBadge
+import com.modulamobile.ui.components.ModulaBrandedHeader
 import com.modulamobile.ui.components.ModulaSectionHeader
 import com.modulamobile.ui.theme.ModulaBgBase
+import com.modulamobile.ui.theme.ModulaGreen
 import com.modulamobile.ui.settings.SettingsViewModel
 import com.modulamobile.ui.theme.LiteFlowColors
 import com.modulamobile.ui.theme.LiteFlowTypography
@@ -167,61 +169,65 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp),
         contentPadding = PaddingValues(top = 20.dp, bottom = 24.dp)
     ) {
-        // 1. Modula Header & Account Access
+        // 1. Modula Branded Header & Account Access
         item(key = "header") {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text(
-                        text = "Modula Mobile",
-                        style = LiteFlowTypography.headline,
-                        color = LiteFlowColors.TextPrimary
-                    )
-                    Text(
-                        text = "LiteFlow • v${BuildConfig.VERSION_NAME}",
-                        style = LiteFlowTypography.label,
-                        color = LiteFlowColors.TextSecondary
-                    )
-                }
-                Row(
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(LiteFlowColors.Bg1)
-                        .border(1.dp, LiteFlowColors.BorderSubtle, RoundedCornerShape(24.dp))
-                        .clickable(onClick = onNavigateToSettings)
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (avatarUrl != null) {
-                        AsyncImage(
-                            model = avatarUrl,
-                            contentDescription = username,
-                            modifier = Modifier
-                                .size(24.dp)
-                                .clip(CircleShape)
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Rounded.Person,
-                            contentDescription = username,
-                            tint = LiteFlowColors.Indigo,
-                            modifier = Modifier.size(20.dp)
+            ModulaBrandedHeader(
+                trailing = {
+                    Row(
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(LiteFlowColors.Bg1)
+                            .border(1.dp, LiteFlowColors.BorderSubtle, RoundedCornerShape(24.dp))
+                            .clickable(onClick = onNavigateToSettings)
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (avatarUrl != null) {
+                            AsyncImage(
+                                model = avatarUrl,
+                                contentDescription = username,
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .clip(CircleShape)
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Rounded.Person,
+                                contentDescription = username,
+                                tint = ModulaGreen,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Text(
+                            text = username,
+                            style = LiteFlowTypography.body.copy(fontWeight = FontWeight.Medium),
+                            color = LiteFlowColors.TextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Text(
-                        text = username,
-                        style = LiteFlowTypography.body.copy(fontWeight = FontWeight.Medium),
-                        color = LiteFlowColors.TextPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
                 }
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Row {
+                Text(
+                    text = "Enter your ",
+                    style = LiteFlowTypography.headline.copy(fontWeight = FontWeight.ExtraBold),
+                    color = LiteFlowColors.TextPrimary
+                )
+                Text(
+                    text = "world.",
+                    style = LiteFlowTypography.headline.copy(fontWeight = FontWeight.ExtraBold),
+                    color = ModulaGreen
+                )
             }
+            Text(
+                text = "A modern Minecraft experience, designed for you.",
+                style = LiteFlowTypography.body,
+                color = LiteFlowColors.TextSecondary
+            )
         }
 
         // 2. Selected Minecraft Installation (3 States)

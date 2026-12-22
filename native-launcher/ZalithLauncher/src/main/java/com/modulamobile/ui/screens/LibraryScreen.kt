@@ -23,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.modulamobile.ui.components.ModulaBrandedHeader
 import com.modulamobile.ui.components.ModulaCardVariant
 import com.modulamobile.ui.components.ModulaPrimaryButton
 import com.modulamobile.ui.components.ModulaScreenHeader
@@ -50,6 +51,7 @@ fun LibraryScreen(
         contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp)
     ) {
         item {
+            ModulaBrandedHeader()
             ModulaScreenHeader(
                 title = "Library",
                 subtitle = "Your Minecraft content"

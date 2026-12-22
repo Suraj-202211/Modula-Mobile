@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.modulamobile.ui.components.ModulaBrandedHeader
 import com.modulamobile.ui.components.ModulaScreenHeader
 import com.modulamobile.ui.components.ModulaSectionHeader
 import com.modulamobile.ui.theme.*
@@ -45,6 +46,7 @@ fun MoreScreen(
         contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp)
     ) {
         item {
+            ModulaBrandedHeader()
             ModulaScreenHeader(
                 title = "More",
                 subtitle = "Settings and utilities"

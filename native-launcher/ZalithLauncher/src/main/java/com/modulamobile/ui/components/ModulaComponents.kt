@@ -175,6 +175,65 @@ fun ModulaSectionHeader(
 }
 
 @Composable
+fun ModulaBrandedHeader(
+    modifier: Modifier = Modifier,
+    trailing: @Composable RowScope.() -> Unit = {}
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier.size(width = 40.dp, height = 28.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .size(26.dp)
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(ModulaGreen)
+                )
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .size(26.dp)
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(ModulaRed)
+                )
+                Text(
+                    text = "M",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color(0xFFF1F5F9)
+                )
+            }
+            Spacer(modifier = Modifier.width(10.dp))
+            Column {
+                Text(
+                    text = "MODULA",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.sp,
+                    color = AuroraTextPrimary
+                )
+                Text(
+                    text = "Mobile",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = AuroraTextSecondary
+                )
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, content = trailing)
+    }
+}
+
+@Composable
 fun ModulaScreenHeader(
     title: String,
     modifier: Modifier = Modifier,

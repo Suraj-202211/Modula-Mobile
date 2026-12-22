@@ -115,8 +115,12 @@ fun VersionsScreen(
             .background(ModulaBgBase)
             .padding(horizontal = 16.dp)
     ) {
-        Spacer(modifier = Modifier.height(20.dp))
-        ModulaSectionHeader(title = "Versions")
+        Spacer(modifier = Modifier.height(12.dp))
+        ModulaBrandedHeader()
+        ModulaScreenHeader(
+            title = "Versions",
+            subtitle = "Manage your Minecraft versions"
+        )
         Spacer(modifier = Modifier.height(8.dp))
 
         Row(
