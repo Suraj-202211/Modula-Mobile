@@ -616,15 +616,24 @@ fun InstalledModCard(
     onDelete: () -> Unit
 ) {
     val themeAccentColor = LocalModulaColors.current.primary
-    val modIconBitmap = remember(mod.icon) {
-        mod.icon?.let { bytes ->
-            try {
-                android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
-            } catch (e: Exception) {
-                null
+    val modIconBitmapState = produceState<androidx.compose.ui.graphics.ImageBitmap?>(
+        initialValue = null,
+        key1 = mod.icon
+    ) {
+        val bytes = mod.icon
+        value = if (bytes == null) {
+            null
+        } else {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                try {
+                    android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                } catch (_: Exception) {
+                    null
+                }
             }
         }
     }
+    val modIconBitmap = modIconBitmapState.value
 
     val hasConflicts = issues.any { it is com.modulamobile.mods.ModDependencyIssue.Conflict }
     val hasMissing = issues.any { it is com.modulamobile.mods.ModDependencyIssue.MissingDependency }
