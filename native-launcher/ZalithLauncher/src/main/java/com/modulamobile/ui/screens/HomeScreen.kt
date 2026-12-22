@@ -23,6 +23,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.URL
@@ -48,6 +51,26 @@ private data class LiteNewsItem(
     val link: String
 )
 
+private object SessionNewsCache {
+    private val fetchMutex = Mutex()
+    @Volatile
+    private var cachedItems: List<LiteNewsItem>? = null
+
+    fun getCached(): List<LiteNewsItem>? = cachedItems
+
+    suspend fun getOrFetch(fetcher: suspend () -> List<LiteNewsItem>?): List<LiteNewsItem>? {
+        cachedItems?.let { return it }
+        return fetchMutex.withLock {
+            cachedItems?.let { return it }
+            val fetched = fetcher()
+            if (fetched != null) {
+                cachedItems = fetched
+            }
+            cachedItems
+        }
+    }
+}
+
 @Composable
 fun HomeScreen(
     onNavigateToVersions: () -> Unit = {},
@@ -64,44 +87,74 @@ fun HomeScreen(
     val installedVersions = VersionsManager.versions
     val ramAllocationMb = AllSettings.ramAllocation.state ?: 4096
     val username = currentAccount?.username ?: "Player"
+    val performanceMode = com.modulamobile.ui.state.LocalPerformanceMode.current
     var avatarUrl by remember(currentAccount) { mutableStateOf<String?>(null) }
-    var newsItems by remember { mutableStateOf<List<LiteNewsItem>>(emptyList()) }
-    var isLoadingNews by remember { mutableStateOf(true) }
+    var newsItems by remember { mutableStateOf(SessionNewsCache.getCached().orEmpty()) }
+    var isLoadingNews by remember { mutableStateOf(!performanceMode && SessionNewsCache.getCached() == null) }
     val uriHandler = LocalUriHandler.current
 
     LaunchedEffect(currentAccount) {
         avatarUrl = SkinResolver.getAvatarUrl(currentAccount)
     }
 
-    LaunchedEffect(Unit) {
-        withContext(Dispatchers.IO) {
-            runCatching {
-                val conn = (URL("https://raw.githubusercontent.com/NOVE300IQ/modula-news/main/news.json").openConnection() as java.net.HttpURLConnection).apply {
-                    connectTimeout = 5000
-                    readTimeout = 5000
-                }
-                val text = conn.inputStream.bufferedReader().use { it.readText() }
-                val json = JSONObject(text)
-                val entries = json.getJSONArray("entries")
-                buildList {
-                    for (i in 0 until minOf(entries.length(), 5)) {
-                        val e = entries.getJSONObject(i)
-                        val imgUrl = e.optJSONObject("playPageImage")?.optString("url")
-                            ?: e.optJSONObject("newsPageImage")?.optString("url")
-                            ?: ""
-                        add(
-                            LiteNewsItem(
-                                title = e.optString("title"),
-                                category = e.optString("category"),
-                                text = e.optString("text"),
-                                imageUrl = imgUrl,
-                                link = e.optString("readMoreLink")
-                            )
-                        )
+    LaunchedEffect(performanceMode) {
+        if (performanceMode) {
+            isLoadingNews = false
+            return@LaunchedEffect
+        }
+        val cached = SessionNewsCache.getCached()
+        if (cached != null) {
+            newsItems = cached
+            isLoadingNews = false
+            return@LaunchedEffect
+        }
+        isLoadingNews = true
+        try {
+            val fetched = withContext(Dispatchers.IO) {
+                SessionNewsCache.getOrFetch {
+                    var conn: java.net.HttpURLConnection? = null
+                    try {
+                        conn = (URL("https://raw.githubusercontent.com/NOVE300IQ/modula-news/main/news.json").openConnection() as java.net.HttpURLConnection).apply {
+                            connectTimeout = 5000
+                            readTimeout = 5000
+                        }
+                        val text = conn.inputStream.bufferedReader().use { it.readText() }
+                        val json = JSONObject(text)
+                        val entries = json.getJSONArray("entries")
+                        buildList {
+                            for (i in 0 until minOf(entries.length(), 5)) {
+                                val e = entries.getJSONObject(i)
+                                val imgUrl = e.optJSONObject("playPageImage")?.optString("url")
+                                    ?: e.optJSONObject("newsPageImage")?.optString("url")
+                                    ?: ""
+                                add(
+                                    LiteNewsItem(
+                                        title = e.optString("title"),
+                                        category = e.optString("category"),
+                                        text = e.optString("text"),
+                                        imageUrl = imgUrl,
+                                        link = e.optString("readMoreLink")
+                                    )
+                                )
+                            }
+                        }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        conn?.disconnect()
+                        throw e
+                    } catch (_: Exception) {
+                        null
+                    } finally {
+                        conn?.disconnect()
                     }
                 }
-            }.onSuccess { newsItems = it }
-            isLoadingNews = false
+            }
+            if (fetched != null) {
+                newsItems = fetched
+            }
+        } finally {
+            if (isActive) {
+                isLoadingNews = false
+            }
         }
     }
 
@@ -352,7 +405,17 @@ fun HomeScreen(
         item(key = "news_header") {
             LiteSectionHeader(title = "News")
         }
-        if (newsItems.isEmpty()) {
+        if (performanceMode) {
+            item(key = "news_perf_disabled") {
+                LiteCard(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = "News disabled in Performance Mode.",
+                        style = LiteFlowTypography.body,
+                        color = LiteFlowColors.TextSecondary
+                    )
+                }
+            }
+        } else if (newsItems.isEmpty()) {
             item(key = "news_empty") {
                 LiteCard(modifier = Modifier.fillMaxWidth()) {
                     Text(
