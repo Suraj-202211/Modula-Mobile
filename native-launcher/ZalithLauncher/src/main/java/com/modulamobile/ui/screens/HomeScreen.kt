@@ -31,8 +31,9 @@ import org.json.JSONObject
 import java.net.URL
 import com.modulamobile.ui.components.LiteCard
 import com.modulamobile.ui.components.LitePrimaryButton
-import com.modulamobile.ui.components.LiteSectionHeader
 import com.modulamobile.ui.components.LiteStatusBadge
+import com.modulamobile.ui.components.ModulaSectionHeader
+import com.modulamobile.ui.theme.ModulaBgBase
 import com.modulamobile.ui.settings.SettingsViewModel
 import com.modulamobile.ui.theme.LiteFlowColors
 import com.modulamobile.ui.theme.LiteFlowTypography
@@ -161,7 +162,7 @@ fun HomeScreen(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(LiteFlowColors.Bg0)
+            .background(ModulaBgBase)
             .padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
         contentPadding = PaddingValues(top = 20.dp, bottom = 24.dp)
@@ -327,7 +328,7 @@ fun HomeScreen(
 
         // 3. Quick Access 2x2 Grid
         item(key = "quick_access_header") {
-            LiteSectionHeader(title = "Quick Access")
+            ModulaSectionHeader(title = "Quick Access")
         }
         item(key = "quick_access_row1") {
             Row(
@@ -403,7 +404,7 @@ fun HomeScreen(
 
         // 5. News (from news.json)
         item(key = "news_header") {
-            LiteSectionHeader(title = "News")
+            ModulaSectionHeader(title = "News")
         }
         if (performanceMode) {
             item(key = "news_perf_disabled") {

@@ -112,11 +112,11 @@ fun VersionsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(AuroraBg0)
+            .background(ModulaBgBase)
             .padding(horizontal = 16.dp)
     ) {
         Spacer(modifier = Modifier.height(20.dp))
-        AuroraSectionHeader(title = "Versions")
+        ModulaSectionHeader(title = "Versions")
         Spacer(modifier = Modifier.height(8.dp))
 
         Row(

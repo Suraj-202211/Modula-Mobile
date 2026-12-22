@@ -66,7 +66,7 @@ fun LitePrimaryButton(
         Text(
             text = text,
             style = LiteFlowTypography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-            color = if (enabled) Color.White else LiteFlowColors.TextMuted
+            color = if (enabled) com.modulamobile.ui.theme.ModulaTextOnGreen else LiteFlowColors.TextMuted
         )
     }
 }

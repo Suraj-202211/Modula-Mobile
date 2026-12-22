@@ -68,10 +68,22 @@ fun ModulaBottomNavigation(navController: NavHostController) {
 
                 NavigationBarItem(
                     icon = {
-                        Box(
-                            modifier = Modifier.size(48.dp),
-                            contentAlignment = Alignment.Center
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                            modifier = Modifier.size(width = 48.dp, height = 40.dp)
                         ) {
+                            if (selected) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(28.dp)
+                                        .height(2.dp)
+                                        .background(com.modulamobile.ui.theme.ModulaGreen)
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                            } else {
+                                Spacer(modifier = Modifier.height(8.dp))
+                            }
                             Icon(
                                 imageVector = screen.icon,
                                 contentDescription = screen.title,
@@ -92,11 +104,11 @@ fun ModulaBottomNavigation(navController: NavHostController) {
                     },
                     selected = selected,
                     colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = AuroraCyan,
+                        selectedIconColor = com.modulamobile.ui.theme.ModulaGreen,
                         unselectedIconColor = AuroraTextMuted,
-                        selectedTextColor = AuroraTextPrimary,
+                        selectedTextColor = com.modulamobile.ui.theme.ModulaGreen,
                         unselectedTextColor = AuroraTextMuted,
-                        indicatorColor = AuroraIndigo.copy(alpha = 0.20f)
+                        indicatorColor = androidx.compose.ui.graphics.Color.Transparent
                     ),
                     onClick = {
                         navController.navigate(screen.route) {

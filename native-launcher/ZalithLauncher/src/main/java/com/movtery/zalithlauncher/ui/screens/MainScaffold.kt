@@ -88,7 +88,7 @@ fun MainScaffold(
     ) {
     Box(modifier = Modifier
         .fillMaxSize()
-        .background(com.modulamobile.ui.theme.LiteFlowColors.Bg0)
+        .background(com.modulamobile.ui.theme.ModulaBgBase)
         .systemBarsPadding()
     ) {
 

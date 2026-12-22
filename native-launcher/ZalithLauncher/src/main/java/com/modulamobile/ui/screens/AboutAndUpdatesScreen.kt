@@ -23,7 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.modulamobile.ui.components.AuroraSectionHeader
+import com.modulamobile.ui.components.ModulaSectionHeader
 import com.modulamobile.ui.components.AuroraSurface
 import com.modulamobile.ui.theme.*
 import com.modulamobile.ui.update.toDiscoveryStatus
@@ -121,7 +121,7 @@ fun AboutAndUpdatesScreen(
         }
 
         item {
-            AuroraSectionHeader(title = "Software Updates")
+            ModulaSectionHeader(title = "Software Updates")
             Spacer(modifier = Modifier.height(6.dp))
             AuroraSurface(modifier = Modifier.fillMaxWidth()) {
                 Row(
@@ -186,7 +186,7 @@ fun AboutAndUpdatesScreen(
         }
 
         item {
-            AuroraSectionHeader(title = "Legal")
+            ModulaSectionHeader(title = "Legal")
             Spacer(modifier = Modifier.height(6.dp))
             AuroraSurface(modifier = Modifier.fillMaxWidth()) {
                 val legalItems = listOf(

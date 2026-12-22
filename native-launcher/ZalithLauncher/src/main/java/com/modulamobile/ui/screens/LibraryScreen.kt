@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -16,11 +17,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.modulamobile.ui.components.AuroraPrimaryButton
-import com.modulamobile.ui.components.AuroraSectionHeader
-import com.modulamobile.ui.components.AuroraSurface
+import androidx.compose.ui.unit.sp
+import com.modulamobile.ui.components.ModulaCardVariant
+import com.modulamobile.ui.components.ModulaPrimaryButton
+import com.modulamobile.ui.components.ModulaScreenHeader
+import com.modulamobile.ui.components.ModulaSurface
 import com.modulamobile.ui.theme.*
 import com.movtery.zalithlauncher.game.version.installed.VersionsManager
 
@@ -38,34 +44,65 @@ fun LibraryScreen(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(AuroraBg0)
+            .background(ModulaBgBase)
             .padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
-        contentPadding = PaddingValues(top = 24.dp, bottom = 24.dp)
+        contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp)
     ) {
         item {
-            AuroraSectionHeader(title = "Library")
-            Spacer(modifier = Modifier.height(4.dp))
-            AuroraSurface(selected = currentVersion != null, modifier = Modifier.fillMaxWidth()) {
-                val versionName = currentVersion?.getVersionName()
-                Text(
-                    text = if (versionName != null) "Managing: $versionName" else "No Minecraft version selected",
-                    style = ModulaTypography.titleLarge,
-                    color = AuroraTextPrimary
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = if (versionName != null) {
-                        "Mods, resource packs, shaders, and worlds apply to this installation."
-                    } else {
-                        "Install or select a Minecraft version to manage resource packs, shaders, and worlds."
-                    },
-                    style = ModulaTypography.bodyMedium,
-                    color = AuroraTextSecondary
-                )
+            ModulaScreenHeader(
+                title = "Library",
+                subtitle = "Your Minecraft content"
+            )
+        }
+
+        item {
+            val versionName = currentVersion?.getVersionName()
+            ModulaSurface(
+                variant = if (versionName != null) ModulaCardVariant.Elevated else ModulaCardVariant.Outlined,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (versionName != null) ModulaGreen.copy(alpha = 0.14f) else ModulaBgRaised),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (versionName != null) Icons.Rounded.CheckCircle else Icons.Rounded.Layers,
+                            contentDescription = null,
+                            tint = if (versionName != null) ModulaGreen else AuroraTextMuted,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (versionName != null) "Managing: $versionName" else "No version selected",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = AuroraTextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = if (versionName != null) {
+                                "Active installation for all content below"
+                            } else {
+                                "Install or select a version to manage content"
+                            },
+                            fontSize = 12.sp,
+                            color = AuroraTextSecondary
+                        )
+                    }
+                }
                 if (versionName == null) {
                     Spacer(modifier = Modifier.height(12.dp))
-                    AuroraPrimaryButton(
+                    ModulaPrimaryButton(
                         text = "Go to Versions",
                         onClick = onNavigateToVersions,
                         modifier = Modifier.fillMaxWidth()
@@ -75,93 +112,157 @@ fun LibraryScreen(
         }
 
         item {
-            LibraryCategoryRow(
-                icon = Icons.Rounded.Extension,
-                title = "Mods",
-                subtitle = "Browse Modrinth and manage installed mods",
-                onClick = onOpenMods
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                LibraryCategoryTile(
+                    icon = Icons.Rounded.Extension,
+                    iconTint = ModulaGreen,
+                    title = "Mods",
+                    subtitle = "Enhance your game",
+                    onClick = onOpenMods,
+                    modifier = Modifier.weight(1f)
+                )
+                LibraryCategoryTile(
+                    icon = Icons.Rounded.Palette,
+                    iconTint = ModulaRed,
+                    title = "Resource Packs",
+                    subtitle = "Change look & feel",
+                    onClick = onOpenResourcePacks,
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
+
         item {
-            LibraryCategoryRow(
-                icon = Icons.Rounded.ViewModule,
-                title = "Modpacks",
-                subtitle = "Browse and install Modrinth modpacks",
-                onClick = onOpenModpacks
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                LibraryCategoryTile(
+                    icon = Icons.Rounded.AutoAwesome,
+                    iconTint = Color(0xFF38BDF8),
+                    title = "Shaders",
+                    subtitle = "Improve visuals",
+                    onClick = onOpenShaders,
+                    modifier = Modifier.weight(1f)
+                )
+                LibraryCategoryTile(
+                    icon = Icons.Rounded.ViewModule,
+                    iconTint = Color(0xFFA855F7),
+                    title = "Modpacks",
+                    subtitle = "Curated bundles",
+                    onClick = onOpenModpacks,
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
+
         item {
-            LibraryCategoryRow(
-                icon = Icons.Rounded.Palette,
-                title = "Resource Packs",
-                subtitle = "Manage texture and resource packs",
-                enabled = true,
-                onClick = onOpenResourcePacks
-            )
-        }
-        item {
-            LibraryCategoryRow(
-                icon = Icons.Rounded.AutoAwesome,
-                title = "Shaders",
-                subtitle = "Manage shader packs for this version",
-                enabled = true,
-                onClick = onOpenShaders
-            )
-        }
-        item {
-            LibraryCategoryRow(
+            LibraryCategoryTile(
                 icon = Icons.Rounded.Public,
+                iconTint = Color(0xFFF59E0B),
                 title = "Worlds",
-                subtitle = "Manage saved Minecraft worlds",
-                enabled = true,
-                onClick = onOpenWorlds
+                subtitle = "Manage your saved Minecraft worlds",
+                onClick = onOpenWorlds,
+                modifier = Modifier.fillMaxWidth()
             )
+        }
+
+        item {
+            Spacer(modifier = Modifier.height(4.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(ModulaBgSurface)
+                    .border(1.dp, ModulaBorderSubtle, RoundedCornerShape(16.dp))
+                    .padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(ModulaGreen.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Info,
+                        contentDescription = null,
+                        tint = ModulaGreen,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Text(
+                    text = "Manage your content easily and enjoy a better Minecraft experience.",
+                    fontSize = 12.sp,
+                    color = AuroraTextSecondary,
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun LibraryCategoryRow(
+private fun LibraryCategoryTile(
     icon: ImageVector,
+    iconTint: Color,
     title: String,
     subtitle: String,
-    enabled: Boolean = true,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 64.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(AuroraBg2)
-            .border(1.dp, AuroraBorderSubtle, RoundedCornerShape(12.dp))
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier = modifier
+            .heightIn(min = 76.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(ModulaBgSurface)
+            .border(1.dp, ModulaBorderSubtle, RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = title,
-            tint = if (enabled) AuroraIndigo else AuroraTextDisabled,
-            modifier = Modifier.size(24.dp)
-        )
-        Spacer(modifier = Modifier.width(16.dp))
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(iconTint.copy(alpha = 0.14f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = title,
+                tint = iconTint,
+                modifier = Modifier.size(22.dp)
+            )
+        }
+        Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = ModulaTypography.titleLarge,
-                color = if (enabled) AuroraTextPrimary else AuroraTextDisabled
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = AuroraTextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = subtitle,
-                style = ModulaTypography.labelSmall,
-                color = if (enabled) AuroraTextSecondary else AuroraTextDisabled
+                fontSize = 11.sp,
+                color = AuroraTextSecondary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
         }
         Icon(
             imageVector = Icons.Rounded.ChevronRight,
             contentDescription = null,
-            tint = if (enabled) AuroraTextMuted else AuroraTextDisabled
+            tint = AuroraTextMuted,
+            modifier = Modifier.size(18.dp)
         )
     }
 }

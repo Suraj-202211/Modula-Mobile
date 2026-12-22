@@ -4,45 +4,60 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
 // =========================================================================
+// 0. Modula 2.0 — Official Logo-First Design Tokens
+// =========================================================================
+
+val ModulaBgBase       = Color(0xFF0B0D14)
+val ModulaBgSurface    = Color(0xFF121521)
+val ModulaBgRaised     = Color(0xFF1A1F2E)
+val ModulaBorderSubtle = Color(0xFF272D40)
+
+val ModulaGreen        = Color(0xFF01FF0A)
+val ModulaRed          = Color(0xFFFD011B)
+
+val ModulaTextOnGreen  = Color(0xFF060812)
+val ModulaTextDisabled = Color(0xFF64748B)
+
+// =========================================================================
 // 1. Cosmic Fusion Aurora — Semantic Color Tokens (UX-03 / UX-06.2)
 // =========================================================================
 
-// Layered Deep Obsidian Surfaces
-val AuroraBg0 = Color(0xFF090A12) // Base canvas
-val AuroraBg1 = Color(0xFF10121E) // Bottom nav, recessed containers
-val AuroraBg2 = Color(0xFF171A2B) // Standard cards & settings groups
-val AuroraBg3 = Color(0xFF1F2338) // Elevated cards, active chips, pressed states
-val AuroraBg4 = Color(0xFF272C45) // Modal sheets, dialogs, menus
+// Layered Deep Obsidian Surfaces (Unified with Modula 2.0)
+val AuroraBg0 = ModulaBgBase       // #0B0D14 Base canvas
+val AuroraBg1 = ModulaBgSurface    // #121521 Bottom nav, recessed containers
+val AuroraBg2 = ModulaBgSurface    // #121521 Standard cards & settings groups
+val AuroraBg3 = ModulaBgRaised     // #1A1F2E Elevated cards, active chips, pressed states
+val AuroraBg4 = Color(0xFF22283A)  // Modal sheets, dialogs, menus
 
 // Hairline Borders
-val AuroraBorderSubtle = Color(0x14FFFFFF) // 8% white
-val AuroraBorderActive = Color(0x666366F1) // 40% AuroraIndigo
+val AuroraBorderSubtle = ModulaBorderSubtle // #272D40
+val AuroraBorderActive = Color(0x6601FF0A)  // 40% ModulaGreen
 
-// Controlled Aurora Accents
-val AuroraIndigo = Color(0xFF6366F1) // Primary brand accent, active nav indicator
-val AuroraViolet = Color(0xFF8B5CF6) // Secondary accent, loader badges
-val AuroraCyan   = Color(0xFF22D3EE) // Highlight CTA (PLAY), progress bar fill
+// Controlled Modula Accents (Aurora purple/cyan retired)
+val AuroraIndigo = ModulaGreen // Primary brand accent, active nav indicator
+val AuroraViolet = ModulaRed   // Secondary brand accent
+val AuroraCyan   = ModulaGreen // Highlight CTA, progress bar fill
 
-// Restrained Hero Gradient (Home Play Card & Onboarding Header only)
+// Restrained Hero Gradient (Dark neutral + subtle green tint)
 val AuroraHeroGradient = Brush.linearGradient(
     colors = listOf(
-        Color(0xFF1E1B4B),
-        Color(0xFF171A2B),
-        Color(0xFF0F172A)
+        Color(0xFF0E1A14),
+        Color(0xFF121521),
+        Color(0xFF0B0D14)
     )
 )
 
-// Explicit Text Hierarchy (WCAG AA on AuroraBg0..AuroraBg4)
+// Explicit Text Hierarchy (WCAG AA on ModulaBgBase..AuroraBg4)
 val AuroraTextPrimary   = Color(0xFFF8FAFC)
 val AuroraTextSecondary = Color(0xFFCBD5E1)
 val AuroraTextMuted     = Color(0xFF94A3B8)
 val AuroraTextDisabled  = Color(0xFF64748B)
-val AuroraTextOnAccent  = Color(0xFF060812)
+val AuroraTextOnAccent  = ModulaTextOnGreen
 
 // Functional Status Colors
-val AuroraSuccess = Color(0xFF22C55E)
+val AuroraSuccess = ModulaGreen
 val AuroraWarning = Color(0xFFF59E0B)
-val AuroraError   = Color(0xFFEF4444)
+val AuroraError   = ModulaRed
 val AuroraInfo    = Color(0xFF38BDF8)
 
 // =========================================================================
