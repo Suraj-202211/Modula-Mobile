@@ -114,51 +114,44 @@ fun LibraryScreen(
         }
 
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                LibraryCategoryTile(
-                    icon = Icons.Rounded.Extension,
-                    iconTint = ModulaGreen,
-                    title = "Mods",
-                    subtitle = "Enhance your game",
-                    onClick = onOpenMods,
-                    modifier = Modifier.weight(1f)
-                )
-                LibraryCategoryTile(
-                    icon = Icons.Rounded.Palette,
-                    iconTint = ModulaRed,
-                    title = "Resource Packs",
-                    subtitle = "Change look & feel",
-                    onClick = onOpenResourcePacks,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            LibraryCategoryTile(
+                icon = Icons.Rounded.Extension,
+                iconTint = ModulaGreen,
+                title = "Mods",
+                subtitle = "Enhance your game",
+                onClick = onOpenMods,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
-
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                LibraryCategoryTile(
-                    icon = Icons.Rounded.AutoAwesome,
-                    iconTint = Color(0xFF38BDF8),
-                    title = "Shaders",
-                    subtitle = "Improve visuals",
-                    onClick = onOpenShaders,
-                    modifier = Modifier.weight(1f)
-                )
-                LibraryCategoryTile(
-                    icon = Icons.Rounded.ViewModule,
-                    iconTint = Color(0xFFA855F7),
-                    title = "Modpacks",
-                    subtitle = "Curated bundles",
-                    onClick = onOpenModpacks,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            LibraryCategoryTile(
+                icon = Icons.Rounded.Palette,
+                iconTint = ModulaRed,
+                title = "Resource Packs",
+                subtitle = "Change the look & feel",
+                onClick = onOpenResourcePacks,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        item {
+            LibraryCategoryTile(
+                icon = Icons.Rounded.AutoAwesome,
+                iconTint = Color(0xFF38BDF8),
+                title = "Shaders",
+                subtitle = "Improve visuals",
+                onClick = onOpenShaders,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        item {
+            LibraryCategoryTile(
+                icon = Icons.Rounded.ViewModule,
+                iconTint = Color(0xFFA855F7),
+                title = "Modpacks",
+                subtitle = "Curated mod bundles",
+                onClick = onOpenModpacks,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
 
         item {

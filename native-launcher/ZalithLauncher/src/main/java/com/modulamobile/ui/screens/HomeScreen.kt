@@ -211,23 +211,33 @@ fun HomeScreen(
                 }
             )
             Spacer(modifier = Modifier.height(8.dp))
-            Row {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(com.modulamobile.ui.theme.AuroraHeroGradient)
+                    .border(1.dp, LiteFlowColors.BorderSubtle, RoundedCornerShape(16.dp))
+                    .padding(horizontal = 16.dp, vertical = 18.dp)
+            ) {
+                Row {
+                    Text(
+                        text = "Enter your ",
+                        style = LiteFlowTypography.headline.copy(fontWeight = FontWeight.ExtraBold),
+                        color = LiteFlowColors.TextPrimary
+                    )
+                    Text(
+                        text = "world.",
+                        style = LiteFlowTypography.headline.copy(fontWeight = FontWeight.ExtraBold),
+                        color = ModulaGreen
+                    )
+                }
+                Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Enter your ",
-                    style = LiteFlowTypography.headline.copy(fontWeight = FontWeight.ExtraBold),
-                    color = LiteFlowColors.TextPrimary
-                )
-                Text(
-                    text = "world.",
-                    style = LiteFlowTypography.headline.copy(fontWeight = FontWeight.ExtraBold),
-                    color = ModulaGreen
+                    text = "A modern Minecraft experience, designed for you.",
+                    style = LiteFlowTypography.body,
+                    color = LiteFlowColors.TextSecondary
                 )
             }
-            Text(
-                text = "A modern Minecraft experience, designed for you.",
-                style = LiteFlowTypography.body,
-                color = LiteFlowColors.TextSecondary
-            )
         }
 
         // 2. Selected Minecraft Installation (3 States)
