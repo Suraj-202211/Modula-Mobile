@@ -46,7 +46,12 @@ import com.movtery.zalithlauncher.utils.logging.Logger.lError
 import com.movtery.zalithlauncher.utils.writeCrashFile
 import com.tencent.mmkv.MMKV
 import dagger.hilt.android.HiltAndroidApp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import okio.Path.Companion.toOkioPath
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.properties.Delegates
 
 @HiltAndroidApp
@@ -55,6 +60,9 @@ class ZLApplication : Application(), SingletonImageLoader.Factory {
         @JvmStatic
         var DEVICE_ARCHITECTURE by Delegates.notNull<Int>()
     }
+
+    private val appStartupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val batteryCheckScheduled = AtomicBoolean(false)
 
     override fun onCreate() {
         refreshContext(this)
@@ -144,13 +152,22 @@ class ZLApplication : Application(), SingletonImageLoader.Factory {
     }
 
     private fun requestBatteryOptimizationIfNeeded() {
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
-            val pm = getSystemService(android.os.PowerManager::class.java) ?: return
-            if (!pm.isIgnoringBatteryOptimizations(packageName)) {
-                getSharedPreferences("startup_prefs", android.content.Context.MODE_PRIVATE)
-                    .edit()
-                    .putBoolean("show_battery_dialog", true)
-                    .apply()
+        if (!batteryCheckScheduled.compareAndSet(false, true)) return
+        appStartupScope.launch {
+            try {
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+                    val pm = getSystemService(android.os.PowerManager::class.java) ?: return@launch
+                    if (!pm.isIgnoringBatteryOptimizations(packageName)) {
+                        getSharedPreferences("startup_prefs", android.content.Context.MODE_PRIVATE)
+                            .edit()
+                            .putBoolean("show_battery_dialog", true)
+                            .apply()
+                    }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("ZLApplication", "Deferred battery optimization check failed", e)
             }
         }
     }
