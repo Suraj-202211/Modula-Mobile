@@ -1,6 +1,8 @@
 package com.modulamobile.ui.screens
 
 import android.widget.Toast
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,6 +33,8 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil3.compose.AsyncImage
 import com.modulamobile.network.ModrinthMod
+import com.modulamobile.ui.components.ModulaBrandedHeader
+import com.modulamobile.ui.components.ModulaScreenHeader
 import com.modulamobile.ui.glass.*
 import com.modulamobile.ui.theme.*
 import com.modulamobile.viewmodel.ModsViewModel
@@ -83,24 +87,34 @@ fun ModsScreen(
         modsViewModel.validateInstalledMods(gameDir, mcVer, loader)
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(ColorBg0)) {
+    Box(modifier = Modifier.fillMaxSize().background(ModulaBgBase)) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 20.dp)
+            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
+            ModulaBrandedHeader()
+            ModulaScreenHeader(
+                title = "Mods",
+                subtitle = "Enhance your gameplay",
+                onBack = onBack
+            )
+            Spacer(modifier = Modifier.height(6.dp))
             // Top Navigation Tabs
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .glass(GlassVariant.DARK, 50.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(ModulaBgSurface)
+                    .border(1.dp, ModulaBorderSubtle, RoundedCornerShape(14.dp))
                     .padding(4.dp)
             ) {
                 tabs.forEachIndexed { index, title ->
                     Box(
                         modifier = Modifier
                             .weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
                             .background(
-                                if (selectedTab == index) themeAccentColor else Color.Transparent,
-                                RoundedCornerShape(50.dp)
+                                if (selectedTab == index) ModulaGreen else Color.Transparent,
+                                RoundedCornerShape(10.dp)
                             )
                             .clickable { selectedTab = index }
                             .padding(vertical = 10.dp),
@@ -110,9 +124,9 @@ fun ModsScreen(
                             title.uppercase(),
                             style = ModulaTypography.labelSmall.copy(
                                 fontWeight = FontWeight.Bold,
-                                letterSpacing = 2.sp
+                                letterSpacing = 1.sp
                             ),
-                            color = if (selectedTab == index) ColorBg0 else TextMuted
+                            color = if (selectedTab == index) ModulaTextOnGreen else AuroraTextMuted
                         )
                     }
                 }
@@ -607,6 +621,72 @@ fun ModsScreen(
     }
 }
 
+private data class CachedModIcon(
+    val bitmap: androidx.compose.ui.graphics.ImageBitmap,
+    val byteCount: Int
+)
+
+private object ModIconCache {
+    private const val MAX_BYTES = 2 * 1024 * 1024 // 2 MB hard cap
+    private const val MAX_ENTRIES = 24
+    private const val TARGET_MAX_DIM_PX = 128
+
+    private val lock = Any()
+    private val lru = object : android.util.LruCache<String, CachedModIcon>(MAX_BYTES) {
+        override fun sizeOf(key: String, value: CachedModIcon): Int = value.byteCount.coerceAtLeast(1)
+    }
+
+    fun get(key: String): androidx.compose.ui.graphics.ImageBitmap? = synchronized(lock) {
+        lru.get(key)?.bitmap
+    }
+
+    fun put(key: String, bitmap: androidx.compose.ui.graphics.ImageBitmap, byteCount: Int) {
+        if (byteCount > MAX_BYTES) return
+        synchronized(lock) {
+            if (lru.get(key) == null) {
+                while (lru.snapshot().size >= MAX_ENTRIES) {
+                    val eldestKey = lru.snapshot().keys.firstOrNull() ?: break
+                    lru.remove(eldestKey)
+                }
+            }
+            lru.put(key, CachedModIcon(bitmap, byteCount))
+        }
+    }
+
+    fun sha256Hex(bytes: ByteArray): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
+        return digest.joinToString("") { "%02x".format(it) }
+    }
+
+    fun decodeSampled(bytes: ByteArray): Pair<androidx.compose.ui.graphics.ImageBitmap, Int>? {
+        return try {
+            val bounds = android.graphics.BitmapFactory.Options().apply {
+                inJustDecodeBounds = true
+            }
+            android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+            val maxDim = maxOf(bounds.outWidth, bounds.outHeight)
+            if (maxDim <= 0) return null
+
+            var sampleSize = 1
+            while ((maxDim / sampleSize) > TARGET_MAX_DIM_PX) {
+                sampleSize *= 2
+            }
+
+            val decodeOpts = android.graphics.BitmapFactory.Options().apply {
+                inSampleSize = sampleSize
+            }
+            val bmp = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOpts)
+                ?: return null
+            val byteCount = bmp.allocationByteCount
+            bmp.asImageBitmap() to byteCount
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
+}
+
 @Composable
 fun InstalledModCard(
     mod: LocalMod,
@@ -616,21 +696,35 @@ fun InstalledModCard(
     onDelete: () -> Unit
 ) {
     val themeAccentColor = LocalModulaColors.current.primary
+    val modPath = mod.file.absolutePath
     val modIconBitmapState = produceState<androidx.compose.ui.graphics.ImageBitmap?>(
         initialValue = null,
-        key1 = mod.icon
+        key1 = modPath,
+        key2 = mod.icon
     ) {
         val bytes = mod.icon
-        value = if (bytes == null) {
-            null
-        } else {
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                try {
-                    android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
-                } catch (_: Exception) {
-                    null
-                }
+        if (bytes == null) {
+            value = null
+            return@produceState
+        }
+        val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            ensureActive()
+            val key = "$modPath:${bytes.size}:${ModIconCache.sha256Hex(bytes)}"
+            ModIconCache.get(key)?.let { cached ->
+                return@withContext key to (cached to 0)
             }
+            ensureActive()
+            val decoded = ModIconCache.decodeSampled(bytes) ?: return@withContext null
+            key to decoded
+        }
+        if (result != null && isActive) {
+            val (key, pair) = result
+            if (pair.second > 0) {
+                ModIconCache.put(key, pair.first, pair.second)
+            }
+            value = pair.first
+        } else if (isActive) {
+            value = null
         }
     }
     val modIconBitmap = modIconBitmapState.value
