@@ -28,3 +28,5 @@ Modula Mobile is distributed under the GNU General Public License version 3 or, 
 This project is derived from Zalith Launcher 2 and retains applicable upstream additional terms. See [UPSTREAM-NOTICES.md](UPSTREAM-NOTICES.md).
 
 Third-party components retain their respective licenses.
+
+See [TRADEMARKS.md](TRADEMARKS.md) for project branding and third-party trademark information.
