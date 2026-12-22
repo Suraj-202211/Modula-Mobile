@@ -365,7 +365,7 @@ object ModDependencyValidator {
                 return null // Guard against reported oversized entries
             }
             zip.getInputStream(entry).use { inputStream ->
-                val buffer = ByteArray(8192)
+                val buffer = ByteArray(65536)
                 val baos = ByteArrayOutputStream()
                 var totalBytes = 0
                 var read: Int

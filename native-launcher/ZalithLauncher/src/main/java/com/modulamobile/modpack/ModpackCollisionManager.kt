@@ -89,7 +89,7 @@ object ModpackCollisionManager {
     fun computeSha1(file: File): String {
         val digest = MessageDigest.getInstance("SHA-1")
         FileInputStream(file).use { fis ->
-            val buffer = ByteArray(8192)
+            val buffer = ByteArray(65536)
             var bytesRead: Int
             while (fis.read(buffer).also { bytesRead = it } != -1) {
                 digest.update(buffer, 0, bytesRead)

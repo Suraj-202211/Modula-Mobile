@@ -124,7 +124,7 @@ object SafeArchiveExtractor {
 
                 zip.getInputStream(entry).use { inputStream ->
                     FileOutputStream(canonicalTarget).use { outputStream ->
-                        val buffer = ByteArray(8192)
+                        val buffer = ByteArray(65536)
                         var readBytes: Int
                         while (inputStream.read(buffer).also { readBytes = it } != -1) {
                             entryBytesWritten += readBytes

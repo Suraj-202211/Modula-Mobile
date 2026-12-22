@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import java.io.IOException
 
 @Serializable
@@ -49,6 +50,7 @@ class RemoteConfigManager(
         const val SUCCESS_CACHE_MS = 60 * 60 * 1000L
     }
 
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val json = Json { ignoreUnknownKeys = true }
     private val _config = MutableStateFlow(RemoteConfig())
     val config: StateFlow<RemoteConfig> = _config.asStateFlow()
@@ -72,7 +74,7 @@ class RemoteConfigManager(
             customConfigUrl = initialConfigUrl
         }
         if (autoFetchOnInit) {
-            CoroutineScope(Dispatchers.IO).launch {
+            scope.launch {
                 fetchConfig()
             }
         }
