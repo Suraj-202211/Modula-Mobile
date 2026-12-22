@@ -123,18 +123,26 @@ class ZLApplication : Application(), SingletonImageLoader.Factory {
     }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader {
+        val isLowRamDevice = (getSystemService(android.app.ActivityManager::class.java)?.isLowRamDevice == true)
+        val isPerformanceMode = runCatching {
+            com.movtery.zalithlauncher.setting.AllSettings.sustainedPerformance.state
+        }.getOrDefault(false)
+        val useLightweightCache = isLowRamDevice || isPerformanceMode
+        val memoryCacheMaxBytes = if (useLightweightCache) 8L * 1024 * 1024 else 20L * 1024 * 1024
+        val diskCacheMaxBytes = if (useLightweightCache) 128L * 1024 * 1024 else 512L * 1024 * 1024
+
         return ImageLoader.Builder(context)
             .memoryCachePolicy(CachePolicy.ENABLED)
             .memoryCache {
                 MemoryCache.Builder()
-                    .maxSizeBytes(20L * 1024 * 1024) // 20MB
+                    .maxSizeBytes(memoryCacheMaxBytes)
                     .weakReferencesEnabled(true) //弱引用
                     .build()
             }
             .diskCachePolicy(CachePolicy.ENABLED)
             .diskCache {
                 DiskCache.Builder()
-                    .maxSizeBytes(512L * 1024 * 1024) // 512MB
+                    .maxSizeBytes(diskCacheMaxBytes)
                     .directory(PathManager.DIR_IMAGE_CACHE.toOkioPath())
                     .build()
             }
@@ -142,7 +150,7 @@ class ZLApplication : Application(), SingletonImageLoader.Factory {
                 add(GifDecoder.Factory())
                 add(SvgDecoder.Factory())
             }
-            .crossfade(true)
+            .crossfade(!useLightweightCache)
             .build()
     }
 
