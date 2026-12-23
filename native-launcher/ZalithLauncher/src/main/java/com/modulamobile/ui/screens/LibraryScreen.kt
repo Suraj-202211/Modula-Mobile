@@ -114,32 +114,35 @@ fun LibraryScreen(
         item {
             LibraryCategoryTile(
                 icon = Icons.Rounded.Extension,
-                iconTint = ModulaGreen,
+                iconTint = TerrainPrimary,
                 title = "Mods",
-                subtitle = "Enhance your game",
+                subtitle = "Browse Modrinth & manage installed mods",
                 onClick = onOpenMods,
                 modifier = Modifier.fillMaxWidth()
             )
         }
         item {
-            LibraryCategoryTile(
-                icon = Icons.Rounded.Palette,
-                iconTint = ModulaRed,
-                title = "Resource Packs",
-                subtitle = "Change the look & feel",
-                onClick = onOpenResourcePacks,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-        item {
-            LibraryCategoryTile(
-                icon = Icons.Rounded.AutoAwesome,
-                iconTint = Color(0xFF38BDF8),
-                title = "Shaders",
-                subtitle = "Improve visuals",
-                onClick = onOpenShaders,
-                modifier = Modifier.fillMaxWidth()
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                LibraryCategoryTile(
+                    icon = Icons.Rounded.Palette,
+                    iconTint = TerrainWarm,
+                    title = "Resource Packs",
+                    subtitle = "Textures & UI",
+                    onClick = onOpenResourcePacks,
+                    modifier = Modifier.weight(1f)
+                )
+                LibraryCategoryTile(
+                    icon = Icons.Rounded.AutoAwesome,
+                    iconTint = Color(0xFF38BDF8),
+                    title = "Shaders",
+                    subtitle = "Visuals",
+                    onClick = onOpenShaders,
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
         item {
             LibraryCategoryTile(

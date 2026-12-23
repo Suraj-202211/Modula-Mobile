@@ -220,6 +220,38 @@ fun HomeScreen(
             }
         }
 
+        // 1b. Neutral Offline-Safe Terrain Hero
+        item(key = "terrain_hero") {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(com.modulamobile.ui.theme.TerrainSurface)
+                    .border(1.dp, com.modulamobile.ui.theme.TerrainBorder, RoundedCornerShape(16.dp))
+                    .padding(horizontal = 16.dp, vertical = 18.dp)
+            ) {
+                Text(
+                    text = "MINECRAFT JAVA EDITION",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = com.modulamobile.ui.theme.TerrainPrimary
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Ready for your world",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = com.modulamobile.ui.theme.TerrainTextPrimary
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "Offline-safe launch environment • Nokia 3.1 Plus optimized",
+                    fontSize = 12.sp,
+                    color = com.modulamobile.ui.theme.TerrainTextSecondary
+                )
+            }
+        }
+
         // 2. Selected Minecraft Installation (3 States)
         item(key = "installation") {
             LiteCard(
