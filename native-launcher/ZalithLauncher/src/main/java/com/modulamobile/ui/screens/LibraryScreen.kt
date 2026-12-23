@@ -165,41 +165,6 @@ fun LibraryScreen(
                 modifier = Modifier.fillMaxWidth()
             )
         }
-
-        item {
-            Spacer(modifier = Modifier.height(4.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(ModulaBgSurface)
-                    .border(1.dp, ModulaBorderSubtle, RoundedCornerShape(16.dp))
-                    .padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(ModulaGreen.copy(alpha = 0.16f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Info,
-                        contentDescription = null,
-                        tint = ModulaGreen,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-                Text(
-                    text = "Manage your content easily and enjoy a better Minecraft experience.",
-                    fontSize = 12.sp,
-                    color = AuroraTextSecondary,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
     }
 }
 

@@ -40,29 +40,29 @@ val AuroraBg0 = ModulaBgBase       // #0B0D14 Base canvas
 val AuroraBg1 = ModulaBgSurface    // #121521 Bottom nav, recessed containers
 val AuroraBg2 = ModulaBgSurface    // #121521 Standard cards & settings groups
 val AuroraBg3 = ModulaBgRaised     // #1A1F2E Elevated cards, active chips, pressed states
-val AuroraBg4 = Color(0xFF22283A)  // Modal sheets, dialogs, menus
+val AuroraBg4 = TerrainSurfaceVariant // Modal sheets, dialogs, menus
 
 // Hairline Borders
-val AuroraBorderSubtle = ModulaBorderSubtle // #272D40
-val AuroraBorderActive = Color(0x6601FF0A)  // 40% ModulaGreen
+val AuroraBorderSubtle = ModulaBorderSubtle // #2F382F
+val AuroraBorderActive = Color(0x66A3C66A)  // 40% TerrainPrimary
 
 // Controlled Modula Accents (Aurora purple/cyan retired)
 val AuroraIndigo = ModulaGreen // Primary brand accent, active nav indicator
-val AuroraViolet = ModulaRed   // Secondary brand accent
+val AuroraViolet = TerrainWarm // Secondary brand accent
 val AuroraCyan   = ModulaGreen // Highlight CTA, progress bar fill
 
-// Restrained Hero Gradient (Dark neutral + subtle green tint)
+// Restrained Hero Gradient (Dark neutral Terrain)
 val AuroraHeroGradient = Brush.linearGradient(
     colors = listOf(
-        Color(0xFF0E1A14),
-        Color(0xFF121521),
-        Color(0xFF0B0D14)
+        TerrainSurfaceVariant,
+        TerrainSurface,
+        TerrainBg
     )
 )
 
-// Explicit Text Hierarchy (WCAG AA on ModulaBgBase..AuroraBg4)
-val AuroraTextPrimary   = Color(0xFFF8FAFC)
-val AuroraTextSecondary = Color(0xFFCBD5E1)
+// Explicit Text Hierarchy (WCAG AA on TerrainBg..TerrainSurfaceVariant)
+val AuroraTextPrimary   = TerrainTextPrimary
+val AuroraTextSecondary = TerrainTextSecondary
 val AuroraTextMuted     = Color(0xFF94A3B8)
 val AuroraTextDisabled  = Color(0xFF64748B)
 val AuroraTextOnAccent  = ModulaTextOnGreen
