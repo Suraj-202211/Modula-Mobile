@@ -136,7 +136,7 @@ fun LibraryScreen(
                 )
                 LibraryCategoryTile(
                     icon = Icons.Rounded.AutoAwesome,
-                    iconTint = Color(0xFF38BDF8),
+                    iconTint = TerrainPrimary,
                     title = "Shaders",
                     subtitle = "Visuals",
                     onClick = onOpenShaders,
@@ -147,7 +147,7 @@ fun LibraryScreen(
         item {
             LibraryCategoryTile(
                 icon = Icons.Rounded.ViewModule,
-                iconTint = Color(0xFFA855F7),
+                iconTint = TerrainWarm,
                 title = "Modpacks",
                 subtitle = "Curated mod bundles",
                 onClick = onOpenModpacks,
@@ -158,7 +158,7 @@ fun LibraryScreen(
         item {
             LibraryCategoryTile(
                 icon = Icons.Rounded.Public,
-                iconTint = Color(0xFFF59E0B),
+                iconTint = TerrainTextSecondary,
                 title = "Worlds",
                 subtitle = "Manage your saved Minecraft worlds",
                 onClick = onOpenWorlds,

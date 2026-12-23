@@ -245,7 +245,7 @@ fun HomeScreen(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "Offline-safe launch environment • Nokia 3.1 Plus optimized",
+                    text = "Offline-safe launch environment",
                     fontSize = 12.sp,
                     color = com.modulamobile.ui.theme.TerrainTextSecondary
                 )
