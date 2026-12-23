@@ -13,8 +13,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.modulamobile.ui.theme.LiteFlowColors
-import com.modulamobile.ui.theme.LiteFlowTypography
+import com.modulamobile.ui.theme.*
 
 @Composable
 fun LiteCard(
