@@ -21,14 +21,14 @@ val ModulaTypography = Typography(
     displayLarge = TextStyle(
         fontFamily = InterFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 26.sp,
-        lineHeight = 32.sp
+        fontSize = 24.sp,
+        lineHeight = 30.sp
     ),
     headlineLarge = TextStyle(
         fontFamily = InterFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 20.sp,
-        lineHeight = 26.sp
+        fontSize = 18.sp,
+        lineHeight = 24.sp
     ),
     headlineMedium = TextStyle(
         fontFamily = InterFamily,

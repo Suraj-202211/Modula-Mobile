@@ -169,74 +169,54 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp),
         contentPadding = PaddingValues(top = 20.dp, bottom = 24.dp)
     ) {
-        // 1. Modula Branded Header & Account Access
+        // 1. Compact Modula Terrain Header & Account Access
         item(key = "header") {
-            ModulaBrandedHeader(
-                trailing = {
-                    Row(
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(LiteFlowColors.Bg1)
-                            .border(1.dp, LiteFlowColors.BorderSubtle, RoundedCornerShape(24.dp))
-                            .clickable(onClick = onNavigateToSettings)
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        if (avatarUrl != null) {
-                            AsyncImage(
-                                model = avatarUrl,
-                                contentDescription = username,
-                                modifier = Modifier
-                                    .size(24.dp)
-                                    .clip(CircleShape)
-                            )
-                        } else {
-                            Icon(
-                                imageVector = Icons.Rounded.Person,
-                                contentDescription = username,
-                                tint = ModulaGreen,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Text(
-                            text = username,
-                            style = LiteFlowTypography.body.copy(fontWeight = FontWeight.Medium),
-                            color = LiteFlowColors.TextPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Modula",
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = com.modulamobile.ui.theme.TerrainTextPrimary
+                )
+                Row(
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(com.modulamobile.ui.theme.TerrainSurface)
+                        .border(1.dp, com.modulamobile.ui.theme.TerrainBorder, RoundedCornerShape(24.dp))
+                        .clickable(onClick = onNavigateToSettings)
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (avatarUrl != null) {
+                        AsyncImage(
+                            model = avatarUrl,
+                            contentDescription = username,
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Rounded.Person,
+                            contentDescription = username,
+                            tint = com.modulamobile.ui.theme.TerrainPrimary,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
-                }
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(com.modulamobile.ui.theme.AuroraHeroGradient)
-                    .border(1.dp, LiteFlowColors.BorderSubtle, RoundedCornerShape(16.dp))
-                    .padding(horizontal = 16.dp, vertical = 18.dp)
-            ) {
-                Row {
                     Text(
-                        text = "Enter your ",
-                        style = LiteFlowTypography.headline.copy(fontWeight = FontWeight.ExtraBold),
-                        color = LiteFlowColors.TextPrimary
-                    )
-                    Text(
-                        text = "world.",
-                        style = LiteFlowTypography.headline.copy(fontWeight = FontWeight.ExtraBold),
-                        color = ModulaGreen
+                        text = username,
+                        style = LiteFlowTypography.body.copy(fontWeight = FontWeight.Medium),
+                        color = com.modulamobile.ui.theme.TerrainTextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "A modern Minecraft experience, designed for you.",
-                    style = LiteFlowTypography.body,
-                    color = LiteFlowColors.TextSecondary
-                )
             }
         }
 
