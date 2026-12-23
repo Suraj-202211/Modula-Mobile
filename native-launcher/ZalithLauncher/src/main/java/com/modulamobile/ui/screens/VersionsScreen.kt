@@ -112,7 +112,7 @@ fun VersionsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(ModulaBgBase)
+            .background(TerrainBg)
             .padding(horizontal = 16.dp)
     ) {
         Spacer(modifier = Modifier.height(12.dp))
@@ -126,8 +126,8 @@ fun VersionsScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
-                .background(AuroraBg1)
-                .border(1.dp, AuroraBorderSubtle, RoundedCornerShape(12.dp))
+                .background(TerrainSurface)
+                .border(1.dp, TerrainBorder, RoundedCornerShape(12.dp))
                 .padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
@@ -138,7 +138,7 @@ fun VersionsScreen(
                         .weight(1f)
                         .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(if (active) AuroraIndigo else AuroraBg1)
+                        .background(if (active) TerrainPrimary else TerrainSurface)
                         .clickable { selectedTab = idx },
                     contentAlignment = Alignment.Center
                 ) {
@@ -164,11 +164,11 @@ fun VersionsScreen(
                         Text(
                             text = "${status.versionName} (${status.loader.label})",
                             style = ModulaTypography.bodyMedium,
-                            color = AuroraTextPrimary,
+                            color = TerrainTextPrimary,
                             modifier = Modifier.weight(1f)
                         )
                         TextButton(onClick = { installStatus = InstallStatus.Idle }) {
-                            Text("Dismiss", color = AuroraTextSecondary)
+                            Text("Dismiss", color = TerrainTextSecondary)
                         }
                     }
                 }
@@ -178,7 +178,7 @@ fun VersionsScreen(
                 AuroraSurface(modifier = Modifier.fillMaxWidth()) {
                     AuroraStatusBadge(text = "Installation Failed", color = AuroraError)
                     Spacer(modifier = Modifier.height(6.dp))
-                    Text(status.reason, style = ModulaTypography.bodyMedium, color = AuroraTextSecondary)
+                    Text(status.reason, style = ModulaTypography.bodyMedium, color = TerrainTextSecondary)
                     Spacer(modifier = Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AuroraSecondaryButton(
@@ -241,9 +241,9 @@ fun VersionsScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         AuroraStatusBadge(text = "Cancelled", color = AuroraWarning)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Installation cancelled.", style = ModulaTypography.bodyMedium, color = AuroraTextSecondary, modifier = Modifier.weight(1f))
+                        Text("Installation cancelled.", style = ModulaTypography.bodyMedium, color = TerrainTextSecondary, modifier = Modifier.weight(1f))
                         TextButton(onClick = { installStatus = InstallStatus.Idle }) {
-                            Text("OK", color = AuroraTextSecondary)
+                            Text("OK", color = TerrainTextSecondary)
                         }
                     }
                 }
@@ -276,9 +276,9 @@ fun VersionsScreen(
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(version.getVersionName(), style = ModulaTypography.titleLarge, color = AuroraTextPrimary)
+                                    Text(version.getVersionName(), style = ModulaTypography.titleLarge, color = TerrainTextPrimary)
                                     Spacer(modifier = Modifier.height(4.dp))
-                                    Text("Loader: $loaderName", style = ModulaTypography.labelSmall, color = AuroraTextSecondary)
+                                    Text("Loader: $loaderName", style = ModulaTypography.labelSmall, color = TerrainTextSecondary)
                                 }
                                 if (isSelected) {
                                     AuroraStatusBadge(text = "Active", color = AuroraSuccess)
@@ -308,7 +308,7 @@ fun VersionsScreen(
 
             if (filteredRemote.isEmpty()) {
                 AuroraSurface(modifier = Modifier.fillMaxWidth()) {
-                    Text(errorMsg ?: "No versions found for this filter.", style = ModulaTypography.bodyMedium, color = AuroraTextSecondary)
+                    Text(errorMsg ?: "No versions found for this filter.", style = ModulaTypography.bodyMedium, color = TerrainTextSecondary)
                     Spacer(modifier = Modifier.height(8.dp))
                     AuroraSecondaryButton(text = "Refresh", onClick = { versionsViewModel.fetchVersions() }, modifier = Modifier.fillMaxWidth())
                 }
@@ -331,8 +331,8 @@ fun VersionsScreen(
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(rv.id, style = ModulaTypography.titleLarge, color = AuroraTextPrimary)
-                                    Text(rv.type.replaceFirstChar { it.uppercase() }, style = ModulaTypography.labelSmall, color = AuroraTextSecondary)
+                                    Text(rv.id, style = ModulaTypography.titleLarge, color = TerrainTextPrimary)
+                                    Text(rv.type.replaceFirstChar { it.uppercase() }, style = ModulaTypography.labelSmall, color = TerrainTextSecondary)
                                 }
                                 AuroraPrimaryButton(
                                     text = "Configure",
@@ -363,10 +363,10 @@ fun VersionsScreen(
         AlertDialog(
             onDismissRequest = { configuringMcVersion = null },
             containerColor = AuroraBg4,
-            title = { Text("Install Minecraft $targetMc", style = ModulaTypography.headlineMedium, color = AuroraTextPrimary) },
+            title = { Text("Install Minecraft $targetMc", style = ModulaTypography.headlineMedium, color = TerrainTextPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Mod Loader", style = ModulaTypography.labelSmall, color = AuroraTextSecondary)
+                    Text("Mod Loader", style = ModulaTypography.labelSmall, color = TerrainTextSecondary)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(InstallLoaderType.entries) { loader ->
                             FilterChip(
@@ -378,7 +378,7 @@ fun VersionsScreen(
                     }
 
                     if (selectedLoader != InstallLoaderType.VANILLA) {
-                        Text("${selectedLoader.label} Version", style = ModulaTypography.labelSmall, color = AuroraTextSecondary)
+                        Text("${selectedLoader.label} Version", style = ModulaTypography.labelSmall, color = TerrainTextSecondary)
                         when (val state = loaderFetchState) {
                             is LoaderFetchState.Loading -> {
                                 AuroraProgressBar(progress = null)
@@ -480,7 +480,7 @@ fun VersionsScreen(
                     onClick = { configuringMcVersion = null },
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Cancel", color = AuroraTextSecondary)
+                    Text("Cancel", color = TerrainTextSecondary)
                 }
             }
         )

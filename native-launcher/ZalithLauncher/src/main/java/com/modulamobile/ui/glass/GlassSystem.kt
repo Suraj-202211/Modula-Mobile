@@ -126,18 +126,18 @@ fun GlassButton(
     val isOutline = variant == GlassVariant.OUTLINE_GOLD
 
     val containerColor = when {
-        isSolid -> ModulaGold
+        isSolid -> TerrainPrimary
         else -> Color.Transparent
     }
     val contentColor = when {
-        isSolid -> ModulaTextOnGold
-        isOutline -> ModulaGold
-        else -> ModulaTextPrimary
+        isSolid -> TerrainOnPrimary
+        isOutline -> TerrainPrimary
+        else -> TerrainTextPrimary
     }
     val borderColor = when {
-        isSolid -> ModulaGoldHover
-        isOutline -> ModulaGold
-        else -> Color.White.copy(alpha = 0.15f)
+        isSolid -> TerrainPrimary
+        isOutline -> TerrainPrimary
+        else -> TerrainBorder
     }
 
     Button(
@@ -146,8 +146,8 @@ fun GlassButton(
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
             contentColor = contentColor,
-            disabledContainerColor = if (isSolid) ModulaGold.copy(alpha = 0.45f) else Color.Transparent,
-            disabledContentColor = if (isSolid) ModulaTextOnGold.copy(alpha = 0.60f) else ModulaTextMuted
+            disabledContainerColor = if (isSolid) TerrainPrimary.copy(alpha = 0.45f) else Color.Transparent,
+            disabledContentColor = if (isSolid) TerrainOnPrimary.copy(alpha = 0.60f) else TerrainTextSecondary
         ),
         border = BorderStroke(if (isOutline) 1.5.dp else 1.dp, if (enabled) borderColor else borderColor.copy(alpha = 0.35f)),
         contentPadding = PaddingValues(0.dp),
@@ -187,13 +187,13 @@ fun GlassGhostButton(
     TextButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.border(1.5.dp, if (enabled) ModulaGold else ModulaGold.copy(alpha = 0.35f), RoundedCornerShape(4.dp)),
-        shape = RoundedCornerShape(4.dp)
+        modifier = modifier.border(1.5.dp, if (enabled) TerrainPrimary else TerrainPrimary.copy(alpha = 0.35f), RoundedCornerShape(12.dp)),
+        shape = RoundedCornerShape(12.dp)
     ) {
         Text(
             text = text,
             style = ModulaTypography.labelLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = 1.sp),
-            color = if (enabled) ModulaGold else ModulaGold.copy(alpha = 0.5f)
+            color = if (enabled) TerrainPrimary else TerrainPrimary.copy(alpha = 0.5f)
         )
     }
 }
@@ -204,7 +204,7 @@ fun GlassDivider(modifier: Modifier = Modifier) {
         modifier = modifier
             .fillMaxWidth()
             .height(1.dp)
-            .background(Color.White.copy(alpha = 0.1f))
+            .background(TerrainBorder)
     )
 }
 
@@ -213,16 +213,16 @@ fun GlassTextField(modifier: Modifier = Modifier, value: String, onValueChange: 
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        placeholder = { Text(placeholder, color = ModulaTextMuted) },
-        modifier = modifier.glass(GlassVariant.DARK, 4.dp),
+        placeholder = { Text(placeholder, color = TerrainTextSecondary) },
+        modifier = modifier.glass(GlassVariant.DARK, 12.dp),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = ModulaGold,
+            focusedBorderColor = TerrainPrimary,
             unfocusedBorderColor = Color.Transparent,
             focusedContainerColor = Color.Transparent,
             unfocusedContainerColor = Color.Transparent,
-            cursorColor = ModulaGold,
-            focusedTextColor = ModulaTextPrimary,
-            unfocusedTextColor = ModulaTextPrimary
+            cursorColor = TerrainPrimary,
+            focusedTextColor = TerrainTextPrimary,
+            unfocusedTextColor = TerrainTextPrimary
         )
     )
 }
@@ -256,18 +256,18 @@ fun GlassSideNav(modifier: Modifier = Modifier, content: @Composable ColumnScope
 fun GlassBadge(text: String, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
-            .background(ModulaGold.copy(alpha = 0.15f), RoundedCornerShape(4.dp))
-            .border(1.dp, ModulaGold.copy(alpha = 0.45f), RoundedCornerShape(4.dp))
+            .background(TerrainPrimary.copy(alpha = 0.15f), RoundedCornerShape(8.dp))
+            .border(1.dp, TerrainPrimary.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
             .padding(horizontal = 8.dp, vertical = 4.dp)
     ) {
-        Text(text, style = ModulaTypography.labelSmall.copy(fontWeight = FontWeight.Bold), color = ModulaGold)
+        Text(text, style = ModulaTypography.labelSmall.copy(fontWeight = FontWeight.Bold), color = TerrainPrimary)
     }
 }
 
 @Composable
 fun GlassProgressBar(progress: Float, modifier: Modifier = Modifier) {
-    Box(modifier = modifier.fillMaxWidth().height(4.dp).background(ModulaSurfaceVariant)) {
-        Box(modifier = Modifier.fillMaxWidth(progress).fillMaxHeight().background(ModulaGold))
+    Box(modifier = modifier.fillMaxWidth().height(4.dp).background(TerrainSurfaceVariant)) {
+        Box(modifier = Modifier.fillMaxWidth(progress).fillMaxHeight().background(TerrainPrimary))
     }
 }
 
@@ -277,10 +277,10 @@ fun GlassToggle(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: 
         checked = checked,
         onCheckedChange = onCheckedChange,
         colors = SwitchDefaults.colors(
-            checkedThumbColor = ModulaGold,
-            checkedTrackColor = ModulaGoldGlow40,
-            uncheckedThumbColor = ModulaTextMuted,
-            uncheckedTrackColor = ModulaSurfaceVariant
+            checkedThumbColor = TerrainPrimary,
+            checkedTrackColor = TerrainPrimary.copy(alpha = 0.35f),
+            uncheckedThumbColor = TerrainTextSecondary,
+            uncheckedTrackColor = TerrainSurfaceVariant
         ),
         modifier = modifier
     )
@@ -295,9 +295,9 @@ fun GlassSlider(value: Float, onValueChange: (Float) -> Unit, modifier: Modifier
         onValueChangeFinished = { onValueChange(localValue) },
         valueRange = valueRange,
         colors = SliderDefaults.colors(
-            thumbColor = ModulaGold,
-            activeTrackColor = ModulaGold,
-            inactiveTrackColor = ModulaSurfaceElevated
+            thumbColor = TerrainPrimary,
+            activeTrackColor = TerrainPrimary,
+            inactiveTrackColor = TerrainSurfaceVariant
         ),
         modifier = modifier
     )

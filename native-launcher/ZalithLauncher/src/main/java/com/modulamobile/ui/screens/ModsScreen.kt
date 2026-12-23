@@ -69,7 +69,7 @@ fun ModsScreen(
     val currentVersion by VersionsManager.currentVersion.collectAsState()
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    val themeAccentColor = ModulaGreen
+    val themeAccentColor = TerrainPrimary
 
     var downloadTasks by remember { mutableStateOf<List<TitledTask>>(emptyList()) }
     var showVersionDialogForMod by remember { mutableStateOf<ModrinthMod?>(null) }
@@ -86,7 +86,7 @@ fun ModsScreen(
         modsViewModel.validateInstalledMods(gameDir, mcVer, loader)
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(ModulaBgBase)) {
+    Box(modifier = Modifier.fillMaxSize().background(TerrainBg)) {
         Column(
             modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
@@ -101,8 +101,8 @@ fun ModsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
-                    .background(ModulaBgSurface)
-                    .border(1.dp, ModulaBorderSubtle, RoundedCornerShape(14.dp))
+                    .background(TerrainSurface)
+                    .border(1.dp, TerrainBorder, RoundedCornerShape(14.dp))
                     .padding(4.dp)
             ) {
                 tabs.forEachIndexed { index, title ->
@@ -111,7 +111,7 @@ fun ModsScreen(
                             .weight(1f)
                             .clip(RoundedCornerShape(10.dp))
                             .background(
-                                if (selectedTab == index) ModulaGreen else Color.Transparent,
+                                if (selectedTab == index) TerrainPrimary else Color.Transparent,
                                 RoundedCornerShape(10.dp)
                             )
                             .clickable { selectedTab = index }
@@ -124,7 +124,7 @@ fun ModsScreen(
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 1.sp
                             ),
-                            color = if (selectedTab == index) ModulaTextOnGreen else AuroraTextMuted
+                            color = if (selectedTab == index) TerrainOnPrimary else AuroraTextMuted
                         )
                     }
                 }
@@ -151,14 +151,14 @@ fun ModsScreen(
                         .fillMaxWidth()
                         .height(50.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(ModulaBgSurface)
-                        .border(1.dp, ModulaBorderSubtle, RoundedCornerShape(12.dp)),
+                        .background(TerrainSurface)
+                        .border(1.dp, TerrainBorder, RoundedCornerShape(12.dp)),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = Color.Transparent,
                         unfocusedContainerColor = Color.Transparent,
-                        focusedBorderColor = ModulaGold,
+                        focusedBorderColor = TerrainPrimary,
                         unfocusedBorderColor = Color.Transparent,
-                        cursorColor = ModulaGold,
+                        cursorColor = TerrainPrimary,
                         focusedTextColor = ModulaTextPrimary,
                         unfocusedTextColor = ModulaTextPrimary
                     ),
@@ -698,7 +698,7 @@ fun InstalledModCard(
     onToggle: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val themeAccentColor = ModulaGreen
+    val themeAccentColor = TerrainPrimary
     val modPath = mod.file.absolutePath
     val modIconBitmapState = produceState<androidx.compose.ui.graphics.ImageBitmap?>(
         initialValue = null,
@@ -980,7 +980,7 @@ fun RealModCard(mod: ModrinthMod, isInstalled: Boolean, onInstall: () -> Unit) {
         mod.downloads.toString()
     }
 
-    val themeAccentColor = ModulaGreen
+    val themeAccentColor = TerrainPrimary
 
     GlassCard(
         variant = GlassVariant.DARK,
@@ -1087,7 +1087,7 @@ fun RealModCard(mod: ModrinthMod, isInstalled: Boolean, onInstall: () -> Unit) {
 
 @Composable
 fun ModpackCard(pack: ModrinthMod, onInstall: () -> Unit) {
-    val themeAccentColor = ModulaGreen
+    val themeAccentColor = TerrainPrimary
     val downloadsFormatted = if (pack.downloads > 1000000) {
         String.format(java.util.Locale.US, "%.1fM", pack.downloads / 1000000.0)
     } else if (pack.downloads > 1000) {

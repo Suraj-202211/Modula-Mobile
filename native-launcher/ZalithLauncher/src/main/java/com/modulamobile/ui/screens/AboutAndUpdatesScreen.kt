@@ -67,14 +67,14 @@ fun AboutAndUpdatesScreen(
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = "Back",
-                        tint = AuroraTextPrimary
+                        tint = TerrainTextPrimary
                     )
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "About & Updates",
                     style = ModulaTypography.headlineMedium,
-                    color = AuroraTextPrimary
+                    color = TerrainTextPrimary
                 )
             }
         }
@@ -102,7 +102,7 @@ fun AboutAndUpdatesScreen(
                         Text(
                             text = "Modula Mobile",
                             style = ModulaTypography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                            color = AuroraTextPrimary
+                            color = TerrainTextPrimary
                         )
                         Text(
                             text = "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
@@ -115,7 +115,7 @@ fun AboutAndUpdatesScreen(
                 Text(
                     text = "Modula Mobile is a custom Minecraft: Java Edition mobile launcher powered by the Modula Engine.",
                     style = ModulaTypography.bodyMedium,
-                    color = AuroraTextSecondary
+                    color = TerrainTextSecondary
                 )
             }
         }
@@ -133,7 +133,7 @@ fun AboutAndUpdatesScreen(
                         Text(
                             text = "Modula Mobile Updates",
                             style = ModulaTypography.titleMedium,
-                            color = AuroraTextPrimary
+                            color = TerrainTextPrimary
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
@@ -142,7 +142,7 @@ fun AboutAndUpdatesScreen(
                             color = when {
                                 discoveryStatus.isError -> Color(0xFFFF6B6B)
                                 discoveryStatus.isUpdateAvailable -> themeColors.primary
-                                else -> AuroraTextSecondary
+                                else -> TerrainTextSecondary
                             }
                         )
                     }
@@ -208,7 +208,7 @@ fun AboutAndUpdatesScreen(
                         Text(
                             text = label,
                             style = ModulaTypography.bodyMedium,
-                            color = AuroraTextPrimary
+                            color = TerrainTextPrimary
                         )
                         Text(
                             text = "READ",
@@ -221,7 +221,7 @@ fun AboutAndUpdatesScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(1.dp)
-                                .background(AuroraBorderSubtle)
+                                .background(TerrainBorder)
                         )
                     }
                 }

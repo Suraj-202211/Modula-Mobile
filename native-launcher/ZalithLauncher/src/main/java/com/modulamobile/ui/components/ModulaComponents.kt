@@ -34,8 +34,8 @@ fun ModulaSurface(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val bgColor = when (variant) {
-        ModulaCardVariant.Outlined -> ModulaBgSurface
-        ModulaCardVariant.Elevated -> ModulaBgRaised
+        ModulaCardVariant.Outlined -> TerrainSurface
+        ModulaCardVariant.Elevated -> TerrainSurfaceVariant
     }
     val shape = RoundedCornerShape(16.dp)
     val baseModifier = modifier
@@ -54,7 +54,7 @@ fun ModulaSurface(
         modifier = baseModifier,
         shape = shape,
         color = bgColor,
-        border = BorderStroke(1.dp, ModulaBorderSubtle)
+        border = BorderStroke(1.dp, TerrainBorder)
     ) {
         Column(modifier = Modifier.padding(contentPadding), content = content)
     }
@@ -75,9 +75,9 @@ fun ModulaPrimaryButton(
         modifier = modifier.defaultMinSize(minHeight = 48.dp),
         shape = RoundedCornerShape(12.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = ModulaGreen,
-            contentColor = ModulaTextOnGreen,
-            disabledContainerColor = ModulaBgRaised,
+            containerColor = TerrainPrimary,
+            contentColor = TerrainOnPrimary,
+            disabledContainerColor = TerrainSurfaceVariant,
             disabledContentColor = ModulaTextDisabled
         ),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
@@ -85,7 +85,7 @@ fun ModulaPrimaryButton(
         if (loading) {
             CircularProgressIndicator(
                 modifier = Modifier.size(18.dp),
-                color = ModulaTextOnGreen,
+                color = TerrainOnPrimary,
                 strokeWidth = 2.dp
             )
         } else {
@@ -117,10 +117,10 @@ fun ModulaSecondaryButton(
         enabled = enabled,
         modifier = modifier.defaultMinSize(minHeight = 48.dp),
         shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, ModulaBorderSubtle),
+        border = BorderStroke(1.dp, TerrainBorder),
         colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = ModulaBgRaised,
-            contentColor = AuroraTextPrimary,
+            containerColor = TerrainSurfaceVariant,
+            contentColor = TerrainTextPrimary,
             disabledContentColor = ModulaTextDisabled
         ),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
@@ -155,7 +155,7 @@ fun ModulaSectionHeader(
             text = title,
             fontSize = 18.sp,
             fontWeight = FontWeight.SemiBold,
-            color = AuroraTextPrimary,
+            color = TerrainTextPrimary,
             modifier = Modifier.weight(1f, fill = false)
         )
         if (actionText != null && onActionClick != null) {
@@ -167,7 +167,7 @@ fun ModulaSectionHeader(
                     text = actionText,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
-                    color = ModulaGreen
+                    color = TerrainPrimary
                 )
             }
         }
@@ -196,14 +196,14 @@ fun ModulaBrandedHeader(
                         .align(Alignment.CenterStart)
                         .size(26.dp)
                         .clip(androidx.compose.foundation.shape.CircleShape)
-                        .background(ModulaGreen)
+                        .background(TerrainPrimary)
                 )
                 Box(
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
                         .size(26.dp)
                         .clip(androidx.compose.foundation.shape.CircleShape)
-                        .background(ModulaRed)
+                        .background(TerrainError)
                 )
                 Text(
                     text = "M",
@@ -219,13 +219,13 @@ fun ModulaBrandedHeader(
                     fontSize = 16.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 1.sp,
-                    color = AuroraTextPrimary
+                    color = TerrainTextPrimary
                 )
                 Text(
                     text = "Mobile",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
-                    color = AuroraTextSecondary
+                    color = TerrainTextSecondary
                 )
             }
         }
@@ -255,7 +255,7 @@ fun ModulaScreenHeader(
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                     contentDescription = "Back",
-                    tint = AuroraTextPrimary
+                    tint = TerrainTextPrimary
                 )
             }
             Spacer(modifier = Modifier.width(4.dp))
@@ -265,13 +265,13 @@ fun ModulaScreenHeader(
                 text = title,
                 fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
-                color = AuroraTextPrimary
+                color = TerrainTextPrimary
             )
             if (subtitle != null) {
                 Text(
                     text = subtitle,
                     fontSize = 12.sp,
-                    color = AuroraTextSecondary
+                    color = TerrainTextSecondary
                 )
             }
         }
@@ -287,9 +287,9 @@ fun ModulaStatusBadge(
     icon: ImageVector? = null
 ) {
     val (bg, fg, border) = when (status) {
-        ModulaBadgeStatus.Installed -> Triple(ModulaGreen.copy(alpha = 0.12f), ModulaGreen, ModulaGreen.copy(alpha = 0.35f))
-        ModulaBadgeStatus.Available -> Triple(ModulaBgRaised, AuroraTextSecondary, ModulaBorderSubtle)
-        ModulaBadgeStatus.Error -> Triple(ModulaRed.copy(alpha = 0.12f), ModulaRed, ModulaRed.copy(alpha = 0.35f))
+        ModulaBadgeStatus.Installed -> Triple(TerrainPrimary.copy(alpha = 0.12f), TerrainPrimary, TerrainPrimary.copy(alpha = 0.35f))
+        ModulaBadgeStatus.Available -> Triple(TerrainSurfaceVariant, TerrainTextSecondary, TerrainBorder)
+        ModulaBadgeStatus.Error -> Triple(TerrainError.copy(alpha = 0.12f), TerrainError, TerrainError.copy(alpha = 0.35f))
     }
     Surface(
         modifier = modifier,

@@ -98,7 +98,7 @@ fun UpdateBanner(
     payload: DownloadPayload? = null
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val accentYellow = ModulaGold
+    val accentYellow = TerrainPrimary
     val cardBackground = ModulaSurfaceVariant
     val textSecondaryColor = ModulaTextSecondary
 
@@ -144,19 +144,19 @@ fun UpdateBanner(
 
                     val sizeLabel = when (payload) {
                         is DownloadPayload.Patch -> {
-                            "v${info.versionName} • PATCH: ${formatSize(payload.sizeBytes)} (Full: ${formatSize(fullBytes)})"
+                            "v${info.versionName} â€¢ PATCH: ${formatSize(payload.sizeBytes)} (Full: ${formatSize(fullBytes)})"
                         }
                         is DownloadPayload.PatchChain -> {
-                            "v${info.versionName} • PATCH_CHAIN (${payload.patches.size}): ${formatSize(payload.sizeBytes)} (Full: ${formatSize(fullBytes)})"
+                            "v${info.versionName} â€¢ PATCH_CHAIN (${payload.patches.size}): ${formatSize(payload.sizeBytes)} (Full: ${formatSize(fullBytes)})"
                         }
                         is DownloadPayload.FullApk -> {
-                            "v${info.versionName} • FULL_APK: ${formatSize(payload.sizeBytes)}"
+                            "v${info.versionName} â€¢ FULL_APK: ${formatSize(payload.sizeBytes)}"
                         }
                         null -> {
                             if (hasPatch) {
-                                "v${info.versionName} • PATCH: ${formatSize(deltaBytes)} (Full: ${formatSize(fullBytes)})"
+                                "v${info.versionName} â€¢ PATCH: ${formatSize(deltaBytes)} (Full: ${formatSize(fullBytes)})"
                             } else {
-                                "v${info.versionName} • FULL_APK: ${formatSize(fullBytes)}"
+                                "v${info.versionName} â€¢ FULL_APK: ${formatSize(fullBytes)}"
                             }
                         }
                     }
@@ -186,7 +186,7 @@ fun UpdateBanner(
                 Spacer(Modifier.height(8.dp))
                 info.releaseNotes.forEach { note ->
                     Row(modifier = Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.Top) {
-                        Text("• ", color = accentYellow, style = ModulaTypography.bodySmall)
+                        Text("â€¢ ", color = accentYellow, style = ModulaTypography.bodySmall)
                         Text(note, color = Color.White, style = ModulaTypography.bodySmall)
                     }
                 }
@@ -552,7 +552,7 @@ fun MandatoryUpdateScreen(
                     Spacer(Modifier.height(8.dp))
                     info.releaseNotes.forEach {
                         Row(modifier = Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.Top) {
-                            Text("• ", color = themeAccent, style = ModulaTypography.bodySmall)
+                            Text("â€¢ ", color = themeAccent, style = ModulaTypography.bodySmall)
                             Text(it, color = TextPrimary, style = ModulaTypography.bodySmall)
                         }
                     }
@@ -573,7 +573,7 @@ fun MandatoryUpdateScreen(
                     )
                 ) {
                     Text(
-                        "UPDATE NOW — ${"%.1f".format(info.advertisedSizeBytes / 1024f / 1024f)}MB",
+                        "UPDATE NOW â€” ${"%.1f".format(info.advertisedSizeBytes / 1024f / 1024f)}MB",
                         style = ModulaTypography.labelSmall.copy(
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.5.sp
@@ -682,7 +682,7 @@ fun ReleaseHistoryDialog(
                                 Spacer(Modifier.height(4.dp))
                                 release.releaseNotes.forEach { note ->
                                     Text(
-                                        "• $note",
+                                        "â€¢ $note",
                                         style = ModulaTypography.bodySmall.copy(fontSize = 12.sp),
                                         color = TextSecondary
                                     )

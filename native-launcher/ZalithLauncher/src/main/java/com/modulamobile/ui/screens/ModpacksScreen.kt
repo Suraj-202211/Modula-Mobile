@@ -105,9 +105,9 @@ fun ModpacksScreen(
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = Color.Transparent,
                         unfocusedContainerColor = Color.Transparent,
-                        focusedBorderColor = ModulaGold,
+                        focusedBorderColor = TerrainPrimary,
                         unfocusedBorderColor = Color.Transparent,
-                        cursorColor = ModulaGold,
+                        cursorColor = TerrainPrimary,
                         focusedTextColor = ModulaTextPrimary,
                         unfocusedTextColor = ModulaTextPrimary
                     ),

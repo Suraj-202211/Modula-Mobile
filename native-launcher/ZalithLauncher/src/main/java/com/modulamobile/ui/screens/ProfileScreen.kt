@@ -122,7 +122,7 @@ fun ProfileScreen(
                         Box(
                             modifier = Modifier
                                 .size(128.dp)
-                                .border(2.dp, if (isMicrosoft) ModulaGold else ModulaGold.copy(alpha=0.4f), CircleShape)
+                                .border(2.dp, if (isMicrosoft) TerrainPrimary else TerrainPrimary.copy(alpha=0.4f), CircleShape)
                                 .background(ColorBg2, CircleShape)
                                 .clip(CircleShape)
                                 .padding(4.dp),

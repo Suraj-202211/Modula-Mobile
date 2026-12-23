@@ -319,10 +319,10 @@ fun SettingsScreen(
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Rounded.Bolt, contentDescription = null, tint = AuroraCyan, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Performance Mode", style = ModulaTypography.titleSmall, color = AuroraTextPrimary)
+                                        Text("Performance Mode", style = ModulaTypography.titleSmall, color = TerrainTextPrimary)
                                     }
                                     Spacer(modifier = Modifier.height(4.dp))
-                                    Text("Reduces UI animation density and optimizes JVM thread priority for minimum lag.", style = ModulaTypography.bodySmall, color = AuroraTextSecondary)
+                                    Text("Reduces UI animation density and optimizes JVM thread priority for minimum lag.", style = ModulaTypography.bodySmall, color = TerrainTextSecondary)
                                 }
                                 GlassToggle(
                                     checked = isPerformanceMode,
@@ -399,7 +399,7 @@ fun SettingsScreen(
                         Text("INTERFACE LANGUAGE SELECTION", style = ModulaTypography.labelSmall.copy(fontSize = 9.sp), color = TextMuted)
                         Spacer(modifier = Modifier.height(8.dp))
                         var expanded by remember { mutableStateOf(false) }
-                        val languages = listOf("English (US)", "Spanish", "French", "Hindi", "Malayalam (à´®à´²à´¯à´¾à´³à´‚)")
+                        val languages = listOf("English (US)", "Spanish", "French", "Hindi", "Malayalam (Ã Â´Â®Ã Â´Â²Ã Â´Â¯Ã Â´Â¾Ã Â´Â³Ã Â´â€š)")
                         Box(modifier = Modifier.fillMaxWidth()) {
                             Box(
                                 modifier = Modifier
@@ -623,7 +623,7 @@ fun SettingsScreen(
                         style = ModulaTypography.labelSmall,
                         color = when {
                             updateDiscoveryStatus.isError -> Color(0xFFFF6B6B)
-                            updateDiscoveryStatus.isUpdateAvailable -> ModulaGold
+                            updateDiscoveryStatus.isUpdateAvailable -> TerrainPrimary
                             else -> TextMuted
                         },
                         modifier = Modifier.padding(horizontal = 4.dp)

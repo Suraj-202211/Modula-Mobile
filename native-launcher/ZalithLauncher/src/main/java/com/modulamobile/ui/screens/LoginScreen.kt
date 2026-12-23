@@ -33,7 +33,7 @@ fun LoginScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(ModulaBgBase)
+            .background(TerrainBg)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -42,27 +42,27 @@ fun LoginScreen(
         Box(
             modifier = Modifier
                 .size(72.dp)
-                .background(AuroraIndigo.copy(alpha = 0.16f), CircleShape)
-                .border(1.5.dp, AuroraIndigo, CircleShape),
+                .background(TerrainPrimary.copy(alpha = 0.16f), CircleShape)
+                .border(1.5.dp, TerrainPrimary, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Text("M", color = AuroraCyan, fontSize = 34.sp, fontWeight = FontWeight.Bold)
         }
 
         Spacer(modifier = Modifier.height(16.dp))
-        Text("Modula Mobile", style = ModulaTypography.displayLarge, color = AuroraTextPrimary)
+        Text("Modula Mobile", style = ModulaTypography.displayLarge, color = TerrainTextPrimary)
         Spacer(modifier = Modifier.height(4.dp))
-        Text("Choose how you want to sign in", style = ModulaTypography.bodyMedium, color = AuroraTextSecondary)
+        Text("Choose how you want to sign in", style = ModulaTypography.bodyMedium, color = TerrainTextSecondary)
 
         Spacer(modifier = Modifier.height(24.dp))
 
         // Honest Microsoft Account Card
         AuroraSurface(modifier = Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Security, contentDescription = null, tint = AuroraTextMuted, modifier = Modifier.size(24.dp))
+                Icon(Icons.Rounded.Security, contentDescription = null, tint = TerrainTextSecondary, modifier = Modifier.size(24.dp))
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Microsoft Account", style = ModulaTypography.titleLarge, color = AuroraTextPrimary)
+                    Text("Microsoft Account", style = ModulaTypography.titleLarge, color = TerrainTextPrimary)
                     Spacer(modifier = Modifier.height(4.dp))
                     AuroraStatusBadge(text = "Unavailable in this build", color = AuroraWarning)
                 }
@@ -71,7 +71,7 @@ fun LoginScreen(
             Text(
                 "Microsoft sign-in is not available in this build. Use a Local account below for offline and LAN play.",
                 style = ModulaTypography.labelSmall,
-                color = AuroraTextSecondary
+                color = TerrainTextSecondary
             )
         }
 
@@ -83,8 +83,8 @@ fun LoginScreen(
                 Icon(Icons.Rounded.Person, contentDescription = null, tint = AuroraCyan, modifier = Modifier.size(24.dp))
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
-                    Text("Local Account", style = ModulaTypography.titleLarge, color = AuroraTextPrimary)
-                    Text("Offline & LAN play", style = ModulaTypography.labelSmall, color = AuroraTextSecondary)
+                    Text("Local Account", style = ModulaTypography.titleLarge, color = TerrainTextPrimary)
+                    Text("Offline & LAN play", style = ModulaTypography.labelSmall, color = TerrainTextSecondary)
                 }
             }
 
@@ -130,7 +130,7 @@ fun LoginScreen(
         Text(
             "Note: Local accounts are not Microsoft-authenticated and cannot join official online-mode servers.",
             style = ModulaTypography.labelSmall,
-            color = AuroraTextMuted
+            color = TerrainTextSecondary
         )
     }
 }

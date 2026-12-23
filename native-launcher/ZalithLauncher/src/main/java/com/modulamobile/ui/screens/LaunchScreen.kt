@@ -225,21 +225,21 @@ fun LaunchScreen(
                         Text(
                             "Java version may be incompatible with this Minecraft version.",
                             style = ModulaTypography.bodyMedium,
-                            color = AuroraTextSecondary
+                            color = TerrainTextSecondary
                         )
                     }
                     if (isRamExcessive) {
                         Text(
                             "Allocated RAM (${ramMb}MB) is high for this device (${physicalRam}MB) and may risk low-memory termination.",
                             style = ModulaTypography.bodyMedium,
-                            color = AuroraTextSecondary
+                            color = TerrainTextSecondary
                         )
                     }
                     if (hasModIssue) {
                         Text(
                             "Some installed mods reported compatibility or dependency warnings.",
                             style = ModulaTypography.bodyMedium,
-                            color = AuroraTextSecondary
+                            color = TerrainTextSecondary
                         )
                     }
                     Spacer(modifier = Modifier.height(10.dp))
@@ -286,13 +286,13 @@ fun LaunchScreen(
                         Text(
                             "NO VERSION SELECTED",
                             style = ModulaTypography.titleLarge,
-                            color = AuroraTextPrimary
+                            color = TerrainTextPrimary
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             "Please install or choose a Minecraft version before launching.",
                             style = ModulaTypography.bodyMedium,
-                            color = AuroraTextSecondary,
+                            color = TerrainTextSecondary,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )
                         Spacer(modifier = Modifier.height(24.dp))
@@ -312,14 +312,14 @@ fun LaunchScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(bottom = 16.dp)
-                            .border(1.dp, ModulaGold.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
+                            .border(1.dp, TerrainPrimary.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
                     ) {
                         Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
                                     Icons.Rounded.Warning,
                                     contentDescription = null,
-                                    tint = ModulaGold,
+                                    tint = TerrainPrimary,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
@@ -329,7 +329,7 @@ fun LaunchScreen(
                                         fontWeight = FontWeight.Bold,
                                         letterSpacing = 1.sp
                                     ),
-                                    color = ModulaGold
+                                    color = TerrainPrimary
                                 )
                             }
                             Spacer(modifier = Modifier.height(8.dp))
@@ -433,7 +433,7 @@ fun LaunchScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    "⚡ $statusText",
+                                    "âš¡ $statusText",
                                     style = ModulaTypography.labelSmall.copy(fontSize = 9.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold),
                                     color = TextSecondary,
                                     maxLines = 1,
