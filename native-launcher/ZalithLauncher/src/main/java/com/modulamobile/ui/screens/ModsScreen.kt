@@ -1060,15 +1060,15 @@ fun RealModCard(mod: ModrinthMod, isInstalled: Boolean, onInstall: () -> Unit) {
                 if (isInstalled) {
                     Box(
                         modifier = Modifier
-                            .background(Color(0xFF1B5E20).copy(alpha = 0.25f), RoundedCornerShape(4.dp))
-                            .border(1.dp, Color(0xFF4CAF50).copy(alpha = 0.4f), RoundedCornerShape(4.dp))
-                            .padding(horizontal = 6.dp, vertical = 4.dp),
+                            .background(TerrainPrimary.copy(alpha = 0.14f), RoundedCornerShape(8.dp))
+                            .border(1.dp, TerrainPrimary.copy(alpha = 0.35f), RoundedCornerShape(8.dp))
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.Check, contentDescription = "Installed", tint = Color(0xFF4CAF50), modifier = Modifier.size(12.dp))
-                            Spacer(modifier = Modifier.width(3.dp))
-                            Text("GET", style = ModulaTypography.labelSmall.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold), color = Color(0xFF4CAF50))
+                            Icon(Icons.Rounded.Check, contentDescription = "Installed", tint = TerrainPrimary, modifier = Modifier.size(14.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("INSTALLED", style = ModulaTypography.labelSmall.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold), color = TerrainPrimary)
                         }
                     }
                 } else {
