@@ -85,7 +85,7 @@ fun LibraryScreen(
                             text = if (versionName != null) "Managing: $versionName" else "No version selected",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = AuroraTextPrimary,
+                            color = TerrainTextPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -181,8 +181,8 @@ private fun LibraryCategoryTile(
         modifier = modifier
             .heightIn(min = 76.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(ModulaBgSurface)
-            .border(1.dp, ModulaBorderSubtle, RoundedCornerShape(16.dp))
+            .background(TerrainSurface)
+            .border(1.dp, TerrainBorder, RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -207,14 +207,14 @@ private fun LibraryCategoryTile(
                 text = title,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = AuroraTextPrimary,
+                color = TerrainTextPrimary,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = subtitle,
                 fontSize = 12.sp,
-                color = AuroraTextSecondary,
+                color = TerrainTextSecondary,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
@@ -222,7 +222,7 @@ private fun LibraryCategoryTile(
         Icon(
             imageVector = Icons.Rounded.ChevronRight,
             contentDescription = null,
-            tint = AuroraTextMuted,
+            tint = TerrainTextSecondary,
             modifier = Modifier.size(18.dp)
         )
     }
