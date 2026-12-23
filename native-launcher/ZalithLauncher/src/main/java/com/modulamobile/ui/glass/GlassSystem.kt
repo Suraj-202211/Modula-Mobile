@@ -31,12 +31,10 @@ enum class GlassVariant { GOLD, DARK, DEEP, HERO, SOLID_GOLD, OUTLINE_GOLD }
 
 fun Modifier.glass(
     variant: GlassVariant = GlassVariant.DARK,
-    radius: Dp = 4.dp
+    radius: Dp = 12.dp
 ): Modifier = composed {
-    val transparency = com.modulamobile.ui.state.LocalUiSettings.current.uiTransparency
-
     val (bgColor, borderColor) = when (variant) {
-        GlassVariant.GOLD         -> ModulaSurface to ModulaGold.copy(alpha = 0.70f)
+        GlassVariant.GOLD         -> TerrainSurface to TerrainPrimary.copy(alpha = 0.70f)
         GlassVariant.SOLID_GOLD   -> TerrainPrimary to TerrainPrimary
         GlassVariant.OUTLINE_GOLD -> Color.Transparent to TerrainPrimary
         GlassVariant.DARK         -> TerrainSurface to TerrainBorder

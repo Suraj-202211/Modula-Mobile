@@ -22,8 +22,8 @@ fun LiteCard(
     selected: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val bgColor = if (selected) LiteFlowColors.Bg2 else LiteFlowColors.Bg1
-    val borderColor = if (selected) LiteFlowColors.Indigo else LiteFlowColors.BorderSubtle
+    val bgColor = if (selected) TerrainSurfaceVariant else TerrainSurface
+    val borderColor = if (selected) TerrainPrimary else TerrainBorder
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
@@ -57,8 +57,8 @@ fun LitePrimaryButton(
     Box(
         modifier = modifier
             .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (enabled) LiteFlowColors.Indigo else LiteFlowColors.Bg2)
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (enabled) TerrainPrimary else TerrainSurfaceVariant)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center
@@ -66,7 +66,7 @@ fun LitePrimaryButton(
         Text(
             text = text,
             style = LiteFlowTypography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-            color = if (enabled) com.modulamobile.ui.theme.ModulaTextOnGreen else LiteFlowColors.TextMuted
+            color = if (enabled) TerrainOnPrimary else ModulaTextDisabled
         )
     }
 }
