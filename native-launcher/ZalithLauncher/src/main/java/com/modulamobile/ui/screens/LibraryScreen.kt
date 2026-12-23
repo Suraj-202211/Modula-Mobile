@@ -208,7 +208,7 @@ private fun LibraryCategoryTile(
                 fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = AuroraTextPrimary,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
             Text(

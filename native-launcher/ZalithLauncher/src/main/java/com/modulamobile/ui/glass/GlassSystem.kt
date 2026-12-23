@@ -75,7 +75,7 @@ fun GlassListItem(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .glass(variant, 4.dp)
+            .glass(variant, 12.dp)
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -92,7 +92,7 @@ fun GlassChip(
     onClick: (() -> Unit)? = null
 ) {
     val boxModifier = modifier
-        .glass(if (selected) GlassVariant.GOLD else variant, 4.dp)
+        .glass(if (selected) GlassVariant.GOLD else variant, 12.dp)
         .let { if (onClick != null) it.clickable(onClick = onClick) else it }
         .padding(horizontal = 12.dp, vertical = 6.dp)
     Box(

@@ -69,8 +69,8 @@ fun AuroraPrimaryButton(
     enabled: Boolean = true,
     useCyanHighlight: Boolean = false
 ) {
-    val containerColor = if (useCyanHighlight) AuroraCyan else AuroraIndigo
-    val contentColor = if (useCyanHighlight) AuroraTextOnAccent else AuroraTextPrimary
+    val containerColor = TerrainPrimary
+    val contentColor = TerrainOnPrimary
 
     Button(
         onClick = onClick,

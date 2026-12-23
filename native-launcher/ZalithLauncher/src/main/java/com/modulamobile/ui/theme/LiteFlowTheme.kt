@@ -7,18 +7,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 object LiteFlowColors {
-    val Bg0 = ModulaBgBase
-    val Bg1 = ModulaBgSurface
-    val Bg2 = ModulaBgRaised
-    val BorderSubtle = ModulaBorderSubtle
-    val Indigo = ModulaGreen
-    val Cyan = ModulaGreen
-    val TextPrimary = Color(0xFFF8FAFC)
-    val TextSecondary = Color(0xFFCBD5E1)
-    val TextMuted = Color(0xFF94A3B8)
-    val Success = ModulaGreen
+    val Bg0 = TerrainBg
+    val Bg1 = TerrainSurface
+    val Bg2 = TerrainSurfaceVariant
+    val BorderSubtle = TerrainBorder
+    val Indigo = TerrainPrimary
+    val Cyan = TerrainPrimary
+    val TextPrimary = TerrainTextPrimary
+    val TextSecondary = TerrainTextSecondary
+    val TextMuted = ModulaTextDisabled
+    val Success = TerrainPrimary
     val Warning = Color(0xFFF59E0B)
-    val Error = ModulaRed
+    val Error = TerrainError
 }
 
 object LiteFlowTypography {

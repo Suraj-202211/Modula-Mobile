@@ -145,7 +145,7 @@ fun VersionsScreen(
                     Text(
                         text = label,
                         style = ModulaTypography.labelLarge,
-                        color = if (active) AuroraTextPrimary else AuroraTextMuted,
+                        color = if (active) TerrainOnPrimary else TerrainTextSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )

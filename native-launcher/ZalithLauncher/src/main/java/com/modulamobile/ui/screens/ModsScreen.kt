@@ -1074,12 +1074,12 @@ fun RealModCard(mod: ModrinthMod, isInstalled: Boolean, onInstall: () -> Unit) {
                 } else {
                     Box(
                         modifier = Modifier
-                            .size(30.dp)
-                            .glass(GlassVariant.GOLD, 4.dp)
+                            .size(34.dp)
+                            .glass(GlassVariant.GOLD, 8.dp)
                             .clickable { onInstall() },
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Rounded.Download, contentDescription = "Download", tint = ModulaTextOnGold, modifier = Modifier.size(15.dp))
+                        Icon(Icons.Rounded.Download, contentDescription = "Download", tint = TerrainPrimary, modifier = Modifier.size(18.dp))
                     }
                 }
             }
