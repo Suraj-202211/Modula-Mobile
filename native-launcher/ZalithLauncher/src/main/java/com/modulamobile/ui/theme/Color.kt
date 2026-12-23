@@ -4,19 +4,32 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
 // =========================================================================
-// 0. Modula 2.0 — Official Logo-First Design Tokens
+// 0. Modula Terrain — Official Design Tokens (WCAG AA Verified)
 // =========================================================================
 
-val ModulaBgBase       = Color(0xFF0B0D14)
-val ModulaBgSurface    = Color(0xFF121521)
-val ModulaBgRaised     = Color(0xFF1A1F2E)
-val ModulaBorderSubtle = Color(0xFF272D40)
+val TerrainBg             = Color(0xFF111510)
+val TerrainSurface        = Color(0xFF1B211B)
+val TerrainSurfaceVariant = Color(0xFF232A23)
+val TerrainBorder         = Color(0xFF2F382F)
 
-val ModulaGreen        = Color(0xFF01FF0A)
-val ModulaRed          = Color(0xFFFD011B)
+val TerrainPrimary        = Color(0xFFA3C66A)
+val TerrainOnPrimary      = Color(0xFF111510)
+val TerrainWarm           = Color(0xFFD5C39A)
 
-val ModulaTextOnGreen  = Color(0xFF060812)
-val ModulaTextDisabled = Color(0xFF64748B)
+val TerrainTextPrimary    = Color(0xFFE5E9E1)
+val TerrainTextSecondary  = Color(0xFF8D988A)
+val TerrainError          = Color(0xFFE06C65)
+
+val ModulaBgBase       = TerrainBg
+val ModulaBgSurface    = TerrainSurface
+val ModulaBgRaised     = TerrainSurfaceVariant
+val ModulaBorderSubtle = TerrainBorder
+
+val ModulaGreen        = TerrainPrimary
+val ModulaRed          = TerrainError
+
+val ModulaTextOnGreen  = TerrainOnPrimary
+val ModulaTextDisabled = Color(0xFF5E695C)
 
 // =========================================================================
 // 1. Cosmic Fusion Aurora — Semantic Color Tokens (UX-03 / UX-06.2)
