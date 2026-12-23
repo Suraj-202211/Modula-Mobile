@@ -33,7 +33,6 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil3.compose.AsyncImage
 import com.modulamobile.network.ModrinthMod
-import com.modulamobile.ui.components.ModulaBrandedHeader
 import com.modulamobile.ui.components.ModulaScreenHeader
 import com.modulamobile.ui.glass.*
 import com.modulamobile.ui.theme.*
@@ -91,7 +90,6 @@ fun ModsScreen(
         Column(
             modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
-            ModulaBrandedHeader()
             ModulaScreenHeader(
                 title = "Mods",
                 subtitle = "Enhance your gameplay",
