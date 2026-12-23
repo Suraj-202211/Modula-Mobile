@@ -83,7 +83,7 @@ fun LibraryScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = if (versionName != null) "Managing: $versionName" else "No version selected",
-                            fontSize = 15.sp,
+                            fontSize = 16.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = AuroraTextPrimary,
                             maxLines = 1,
@@ -205,7 +205,7 @@ private fun LibraryCategoryTile(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                fontSize = 15.sp,
+                fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = AuroraTextPrimary,
                 maxLines = 1,
@@ -213,7 +213,7 @@ private fun LibraryCategoryTile(
             )
             Text(
                 text = subtitle,
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 color = AuroraTextSecondary,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis

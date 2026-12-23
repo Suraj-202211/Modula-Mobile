@@ -343,7 +343,7 @@ fun ModsScreen(
                                     conflicts.take(4).forEach { conflict ->
                                         Text(
                                             "• ${conflict.modName}: ${conflict.description}",
-                                            style = ModulaTypography.labelSmall.copy(fontSize = 11.sp),
+                                            style = ModulaTypography.labelSmall.copy(fontSize = 12.sp),
                                             color = Color.White.copy(alpha = 0.9f),
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis
@@ -383,7 +383,7 @@ fun ModsScreen(
                                     warnings.take(4).forEach { issue ->
                                         Text(
                                             "• ${issue.modName}: ${issue.description}",
-                                            style = ModulaTypography.labelSmall.copy(fontSize = 11.sp),
+                                            style = ModulaTypography.labelSmall.copy(fontSize = 12.sp),
                                             color = Color.White.copy(alpha = 0.85f),
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis
@@ -412,7 +412,7 @@ fun ModsScreen(
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
                                         "All installed mods are compatible and satisfied.",
-                                        style = ModulaTypography.labelSmall.copy(fontSize = 11.sp),
+                                        style = ModulaTypography.labelSmall.copy(fontSize = 12.sp),
                                         color = Color(0xFF81C784)
                                     )
                                 }
@@ -448,7 +448,7 @@ fun ModsScreen(
                                     Spacer(modifier = Modifier.height(8.dp))
                                     Text(
                                         "Search Modrinth to install mods for Minecraft ${currentVersion?.getVersionName() ?: ""}.",
-                                        style = ModulaTypography.labelSmall.copy(fontSize = 11.sp),
+                                        style = ModulaTypography.labelSmall.copy(fontSize = 12.sp),
                                         color = TextSecondary
                                     )
                                     Spacer(modifier = Modifier.height(16.dp))
@@ -804,7 +804,7 @@ fun InstalledModCard(
                     ) {
                         Text(
                             mod.loader.name.uppercase(),
-                            style = ModulaTypography.labelSmall.copy(fontSize = 8.sp, fontWeight = FontWeight.Bold),
+                            style = ModulaTypography.labelSmall.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
                             color = Color.White.copy(alpha = 0.6f)
                         )
                     }
@@ -814,7 +814,7 @@ fun InstalledModCard(
 
                 Text(
                     "${mod.version ?: "v?"} • ${FileUtils.byteCountToDisplaySize(mod.fileSize)}",
-                    style = ModulaTypography.labelSmall.copy(fontSize = 10.sp),
+                    style = ModulaTypography.labelSmall.copy(fontSize = 12.sp),
                     color = TextMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -843,7 +843,7 @@ fun InstalledModCard(
                                         Spacer(modifier = Modifier.width(3.dp))
                                         Text(
                                             "CONFLICT: ${issue.conflictingModId.uppercase()}",
-                                            style = ModulaTypography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
+                                            style = ModulaTypography.labelSmall.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
                                             color = Color(0xFFFF8A80),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -867,7 +867,7 @@ fun InstalledModCard(
                                         Spacer(modifier = Modifier.width(3.dp))
                                         Text(
                                             "REQUIRES: ${issue.requiredModId.uppercase()}${if (issue.versionRange.isNotEmpty()) " (${issue.versionRange})" else ""}",
-                                            style = ModulaTypography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
+                                            style = ModulaTypography.labelSmall.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
                                             color = Color(0xFFFFD54F),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -891,7 +891,7 @@ fun InstalledModCard(
                                         Spacer(modifier = Modifier.width(3.dp))
                                         Text(
                                             "REQUIRES MC ${issue.requiredMcVersion}",
-                                            style = ModulaTypography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
+                                            style = ModulaTypography.labelSmall.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
                                             color = Color(0xFFFFB74D),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -915,7 +915,7 @@ fun InstalledModCard(
                                         Spacer(modifier = Modifier.width(3.dp))
                                         Text(
                                             "MALFORMED: ${issue.entryName}",
-                                            style = ModulaTypography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
+                                            style = ModulaTypography.labelSmall.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
                                             color = Color(0xFFEA80FC),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -946,7 +946,7 @@ fun InstalledModCard(
                 Text(
                     if (isDisabled) "DISABLED" else "ENABLED",
                     style = ModulaTypography.labelSmall.copy(
-                        fontSize = 9.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Black,
                         letterSpacing = 1.sp
                     ),
@@ -1027,7 +1027,7 @@ fun RealModCard(mod: ModrinthMod, isInstalled: Boolean, onInstall: () -> Unit) {
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 "BY ${mod.author.uppercase()}",
-                style = ModulaTypography.labelSmall.copy(fontSize = 9.sp, letterSpacing = 1.5.sp),
+                style = ModulaTypography.labelSmall.copy(fontSize = 12.sp, letterSpacing = 1.5.sp),
                 color = TextMuted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -1052,7 +1052,7 @@ fun RealModCard(mod: ModrinthMod, isInstalled: Boolean, onInstall: () -> Unit) {
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         downloadsFormatted,
-                        style = ModulaTypography.labelSmall.copy(fontSize = 10.sp),
+                        style = ModulaTypography.labelSmall.copy(fontSize = 12.sp),
                         color = TextSecondary
                     )
                 }
@@ -1068,7 +1068,7 @@ fun RealModCard(mod: ModrinthMod, isInstalled: Boolean, onInstall: () -> Unit) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Rounded.Check, contentDescription = "Installed", tint = Color(0xFF4CAF50), modifier = Modifier.size(12.dp))
                             Spacer(modifier = Modifier.width(3.dp))
-                            Text("GET", style = ModulaTypography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold), color = Color(0xFF4CAF50))
+                            Text("GET", style = ModulaTypography.labelSmall.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold), color = Color(0xFF4CAF50))
                         }
                     }
                 } else {
@@ -1139,7 +1139,7 @@ fun ModpackCard(pack: ModrinthMod, onInstall: () -> Unit) {
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         "BY ${pack.author.uppercase()}",
-                        style = ModulaTypography.labelSmall.copy(fontSize = 9.sp, letterSpacing = 1.5.sp),
+                        style = ModulaTypography.labelSmall.copy(fontSize = 12.sp, letterSpacing = 1.5.sp),
                         color = TextMuted,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -1148,7 +1148,7 @@ fun ModpackCard(pack: ModrinthMod, onInstall: () -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.Download, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(11.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text(downloadsFormatted, style = ModulaTypography.labelSmall.copy(fontSize = 10.sp), color = TextSecondary)
+                        Text(downloadsFormatted, style = ModulaTypography.labelSmall.copy(fontSize = 12.sp), color = TextSecondary)
                     }
                 }
 
@@ -1167,7 +1167,7 @@ fun ModpackCard(pack: ModrinthMod, onInstall: () -> Unit) {
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
                     pack.description,
-                    style = ModulaTypography.labelSmall.copy(fontSize = 11.sp, lineHeight = 16.sp),
+                    style = ModulaTypography.labelSmall.copy(fontSize = 12.sp, lineHeight = 16.sp),
                     color = Color.White.copy(alpha = 0.7f),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis

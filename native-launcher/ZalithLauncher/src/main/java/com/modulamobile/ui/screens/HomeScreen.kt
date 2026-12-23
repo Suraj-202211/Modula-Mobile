@@ -232,7 +232,7 @@ fun HomeScreen(
             ) {
                 Text(
                     text = "MINECRAFT JAVA EDITION",
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = com.modulamobile.ui.theme.TerrainPrimary
                 )

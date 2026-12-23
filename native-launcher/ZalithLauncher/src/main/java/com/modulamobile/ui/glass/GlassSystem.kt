@@ -37,11 +37,11 @@ fun Modifier.glass(
 
     val (bgColor, borderColor) = when (variant) {
         GlassVariant.GOLD         -> ModulaSurface to ModulaGold.copy(alpha = 0.70f)
-        GlassVariant.SOLID_GOLD   -> ModulaGold to ModulaGoldHover
-        GlassVariant.OUTLINE_GOLD -> Color.Transparent to ModulaGold
-        GlassVariant.DARK         -> ModulaSurface.copy(alpha = 0.85f * (1f - transparency).coerceAtLeast(0.1f)) to Color.White.copy(alpha = 0.12f)
-        GlassVariant.DEEP         -> ModulaBackground.copy(alpha = 0.90f * (1f - transparency).coerceAtLeast(0.1f)) to Color.Transparent
-        GlassVariant.HERO         -> ModulaSurfaceVariant to ModulaGold
+        GlassVariant.SOLID_GOLD   -> TerrainPrimary to TerrainPrimary
+        GlassVariant.OUTLINE_GOLD -> Color.Transparent to TerrainPrimary
+        GlassVariant.DARK         -> TerrainSurface to TerrainBorder
+        GlassVariant.DEEP         -> TerrainBg to Color.Transparent
+        GlassVariant.HERO         -> TerrainSurfaceVariant to TerrainBorder
     }
 
     this
