@@ -399,7 +399,7 @@ fun SettingsScreen(
                         Text("INTERFACE LANGUAGE SELECTION", style = ModulaTypography.labelSmall.copy(fontSize = 9.sp), color = TextMuted)
                         Spacer(modifier = Modifier.height(8.dp))
                         var expanded by remember { mutableStateOf(false) }
-                        val languages = listOf("English (US)", "Spanish", "French", "Hindi", "Malayalam (Ã Â´Â®Ã Â´Â²Ã Â´Â¯Ã Â´Â¾Ã Â´Â³Ã Â´â€š)")
+                        val languages = listOf("English (US)")
                         Box(modifier = Modifier.fillMaxWidth()) {
                             Box(
                                 modifier = Modifier
