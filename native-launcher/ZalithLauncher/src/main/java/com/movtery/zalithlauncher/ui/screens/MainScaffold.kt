@@ -132,6 +132,11 @@ fun MainScaffold(
                     }
                     composable("home")    { 
                         HomeScreen(
+                            onNavigateToProfile = {
+                                navController.navigate("profile") {
+                                    launchSingleTop = true
+                                }
+                            },
                             onNavigateToVersions = {
                                 navController.navigate("versions") {
                                     popUpTo("home") { saveState = true }

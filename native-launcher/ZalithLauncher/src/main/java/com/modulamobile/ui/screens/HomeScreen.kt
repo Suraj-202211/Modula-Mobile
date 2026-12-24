@@ -79,6 +79,7 @@ private object SessionNewsCache {
 fun HomeScreen(
     onNavigateToVersions: () -> Unit = {},
     onNavigateToSettings: () -> Unit = {},
+    onNavigateToProfile: () -> Unit = onNavigateToSettings,
     onNavigateToMods: () -> Unit = {},
     onNavigateToModpacks: () -> Unit = {},
     onNavigateToResourcePacks: () -> Unit = {},
@@ -189,7 +190,7 @@ fun HomeScreen(
                         .clip(RoundedCornerShape(24.dp))
                         .background(com.modulamobile.ui.theme.TerrainSurface)
                         .border(1.dp, com.modulamobile.ui.theme.TerrainBorder, RoundedCornerShape(24.dp))
-                        .clickable(onClick = onNavigateToSettings)
+                        .clickable(onClick = onNavigateToProfile)
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
