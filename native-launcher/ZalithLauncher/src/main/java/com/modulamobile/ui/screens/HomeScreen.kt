@@ -95,18 +95,14 @@ fun HomeScreen(
     val performanceMode = com.modulamobile.ui.state.LocalPerformanceMode.current
     var avatarUrl by remember(currentAccount) { mutableStateOf<String?>(null) }
     var newsItems by remember { mutableStateOf(SessionNewsCache.getCached().orEmpty()) }
-    var isLoadingNews by remember { mutableStateOf(!performanceMode && SessionNewsCache.getCached() == null) }
+    var isLoadingNews by remember { mutableStateOf(SessionNewsCache.getCached() == null) }
     val uriHandler = LocalUriHandler.current
 
     LaunchedEffect(currentAccount) {
         avatarUrl = SkinResolver.getAvatarUrl(currentAccount)
     }
 
-    LaunchedEffect(performanceMode) {
-        if (performanceMode) {
-            isLoadingNews = false
-            return@LaunchedEffect
-        }
+    LaunchedEffect(Unit) {
         val cached = SessionNewsCache.getCached()
         if (cached != null) {
             newsItems = cached
@@ -436,17 +432,7 @@ fun HomeScreen(
         item(key = "news_header") {
             ModulaSectionHeader(title = "News")
         }
-        if (performanceMode) {
-            item(key = "news_perf_disabled") {
-                LiteCard(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = "News disabled in Performance Mode.",
-                        style = LiteFlowTypography.body,
-                        color = LiteFlowColors.TextSecondary
-                    )
-                }
-            }
-        } else if (newsItems.isEmpty()) {
+        if (newsItems.isEmpty()) {
             item(key = "news_empty") {
                 LiteCard(modifier = Modifier.fillMaxWidth()) {
                     Text(
