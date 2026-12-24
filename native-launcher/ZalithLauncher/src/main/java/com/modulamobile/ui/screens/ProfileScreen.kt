@@ -169,13 +169,7 @@ fun ProfileScreen(
                 }
             }
 
-            item {
-                // Stats Cards
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    StatCard("MEMBER SINCE", "MAY 2026", Icons.Rounded.CalendarToday, Modifier.weight(1f))
-                    StatCard("IDENTITY", "LOCAL", Icons.Rounded.Badge, Modifier.weight(1f))
-                }
-            }
+
 
             item {
                 // Skin Management Station

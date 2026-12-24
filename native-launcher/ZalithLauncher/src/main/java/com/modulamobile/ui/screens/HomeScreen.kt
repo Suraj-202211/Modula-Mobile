@@ -79,7 +79,7 @@ private object SessionNewsCache {
 fun HomeScreen(
     onNavigateToVersions: () -> Unit = {},
     onNavigateToSettings: () -> Unit = {},
-    onNavigateToProfile: () -> Unit = onNavigateToSettings,
+    onNavigateToProfile: () -> Unit = {},
     onNavigateToMods: () -> Unit = {},
     onNavigateToModpacks: () -> Unit = {},
     onNavigateToResourcePacks: () -> Unit = {},
