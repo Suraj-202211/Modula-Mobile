@@ -26,6 +26,8 @@ sealed class PendingInstallResult {
 class ApkInstaller @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
+    class PatchStreamingException(message: String, cause: Throwable? = null) : java.io.IOException(message, cause)
+    class SessionStagingException(message: String, cause: Throwable? = null) : java.io.IOException(message, cause)
     companion object {
         const val TAG = "OTA-INSTALL"
         const val APK_MIME_TYPE = "application/vnd.android.package-archive"
@@ -403,13 +405,13 @@ class ApkInstaller @Inject constructor(
             }
 
             if (consumerError != null) {
-                throw java.io.IOException("PackageInstaller session staging failed: ${consumerError?.message}", consumerError)
+                throw SessionStagingException("PackageInstaller session staging failed: ${consumerError?.message}", consumerError)
             }
             if (patchError != null) {
-                throw java.io.IOException("BSDiff patch streaming failed: ${patchError?.message}", patchError)
+                throw PatchStreamingException("BSDiff patch streaming failed: ${patchError?.message}", patchError)
             }
             if (patchResult != 0) {
-                throw java.io.IOException("BSDiff patch streaming returned non-zero code: $patchResult")
+                throw PatchStreamingException("BSDiff patch streaming returned non-zero code: $patchResult")
             }
             Log.d(TAG, "[$TAG] STREAM STAGE = SESSION_WRITTEN: sessionId=$sessionId, stagedBytes=$stagedBytes")
 

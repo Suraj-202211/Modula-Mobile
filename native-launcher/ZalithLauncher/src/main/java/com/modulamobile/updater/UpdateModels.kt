@@ -33,6 +33,8 @@ enum class OtaErrorCode(val code: String, val userMessage: String) {
     SIGNATURE_MISMATCH("SIGNATURE_MISMATCH", "Target APK signature does not match installed application."),
     INSUFFICIENT_STORAGE("INSUFFICIENT_STORAGE", "Insufficient storage space to download or process update."),
     INSTALL_PERMISSION_REQUIRED("INSTALL_PERMISSION_REQUIRED", "Permission required to install unknown applications."),
+    PATCH_STREAM_FAILED("PATCH_STREAM_FAILED", "Failed while streaming delta patch."),
+    SESSION_STAGING_FAILED("SESSION_STAGING_FAILED", "Failed while staging update in Android PackageInstaller."),
     INSTALL_FAILED("INSTALL_FAILED", "Package installer reported failure or was cancelled."),
     VERSION_MISMATCH("VERSION_MISMATCH", "Target version does not match installed outcome.")
 }

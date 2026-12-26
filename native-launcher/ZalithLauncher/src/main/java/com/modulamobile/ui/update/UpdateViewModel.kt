@@ -503,7 +503,16 @@ class UpdateViewModel @Inject constructor(
                     }
                 } catch (e: Exception) {
                     Log.e("OTA-INSTALL", "[OTA-INSTALL] Streaming patch install failed: ${e.message}", e)
-                    _state.value = UpdateState.Failed(null, "Update failed: ${e.message}", OtaErrorCode.INSTALL_FAILED)
+                    val msg = e.message.orEmpty()
+                    val code = when {
+                        e is com.modulamobile.updater.ApkInstaller.PatchStreamingException -> OtaErrorCode.PATCH_STREAM_FAILED
+                        e is com.modulamobile.updater.ApkInstaller.SessionStagingException &&
+                            (msg.contains("ENOSPC", ignoreCase = true) || msg.contains("No space left", ignoreCase = true)) ->
+                            OtaErrorCode.INSUFFICIENT_STORAGE
+                        e is com.modulamobile.updater.ApkInstaller.SessionStagingException -> OtaErrorCode.SESSION_STAGING_FAILED
+                        else -> OtaErrorCode.INSTALL_FAILED
+                    }
+                    _state.value = UpdateState.Failed(null, "Update failed: ${e.message}", code)
                 } finally {
                     apkFile.delete()
                 }
