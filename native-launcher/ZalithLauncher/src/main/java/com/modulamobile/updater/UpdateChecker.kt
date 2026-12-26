@@ -401,13 +401,33 @@ class UpdateChecker private constructor(
         }
     }
 
-    fun calculateRequiredStorage(payload: DownloadPayload, fullApkSize: Long): Long {
-        val stagingOverhead = fullApkSize + (32L * 1024 * 1024)
+    data class StorageRequirement(
+        val downloadBytes: Long,
+        val stagingEstimateBytes: Long
+    ) {
+        val totalBytes: Long get() = downloadBytes + stagingEstimateBytes
+    }
+
+    fun calculateStorageRequirement(payload: DownloadPayload, fullApkSize: Long): StorageRequirement {
         return when (payload) {
-            is DownloadPayload.FullApk -> fullApkSize + (64L * 1024 * 1024)
-            is DownloadPayload.Patch -> payload.sizeBytes + stagingOverhead
-            is DownloadPayload.PatchChain -> (payload.patches.maxOfOrNull { it.patchSizeBytes } ?: 0L) + stagingOverhead
+            is DownloadPayload.FullApk -> StorageRequirement(
+                downloadBytes = fullApkSize,
+                stagingEstimateBytes = fullApkSize
+            )
+            is DownloadPayload.Patch -> StorageRequirement(
+                downloadBytes = payload.sizeBytes,
+                stagingEstimateBytes = fullApkSize
+            )
+            is DownloadPayload.PatchChain -> StorageRequirement(
+                // Multi-hop chains materialize an intermediate APK alongside the active patch
+                downloadBytes = (payload.patches.maxOfOrNull { it.patchSizeBytes } ?: 0L) + fullApkSize,
+                stagingEstimateBytes = fullApkSize
+            )
         }
+    }
+
+    fun calculateRequiredStorage(payload: DownloadPayload, fullApkSize: Long): Long {
+        return calculateStorageRequirement(payload, fullApkSize).totalBytes
     }
 
     fun hasEnoughStorage(requiredBytes: Long): Boolean {
@@ -415,6 +435,10 @@ class UpdateChecker private constructor(
         val stat = StatFs(ctx.filesDir.path)
         val available = stat.availableBlocksLong * stat.blockSizeLong
         return available > requiredBytes
+    }
+
+    fun hasEnoughStorageForDownload(payload: DownloadPayload, fullApkSize: Long): Boolean {
+        return hasEnoughStorage(calculateStorageRequirement(payload, fullApkSize).downloadBytes)
     }
 
     fun hasEnoughStorageForPayload(payload: DownloadPayload, fullApkSize: Long): Boolean {

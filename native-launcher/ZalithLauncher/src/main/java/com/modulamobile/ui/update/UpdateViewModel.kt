@@ -393,11 +393,22 @@ class UpdateViewModel @Inject constructor(
                     return@launch
                 }
 
-                if (!checker.hasEnoughStorageForPayload(initialPayload, info.apkSizeBytes)) {
-                    val reqBytes = checker.calculateRequiredStorage(initialPayload, info.apkSizeBytes)
+                val req = checker.calculateStorageRequirement(initialPayload, info.apkSizeBytes)
+                if (!checker.hasEnoughStorageForDownload(initialPayload, info.apkSizeBytes)) {
+                    val dlMb = (req.downloadBytes / (1024 * 1024)).coerceAtLeast(1L)
                     _state.value = UpdateState.Failed(
                         info,
-                        "Not enough storage. Need approximately ${reqBytes / 1024 / 1024}MB free space.",
+                        "Not enough storage to download update (${dlMb}MB required).",
+                        OtaErrorCode.INSUFFICIENT_STORAGE
+                    )
+                    return@launch
+                }
+                if (!checker.hasEnoughStorageForPayload(initialPayload, info.apkSizeBytes)) {
+                    val totalMb = (req.totalBytes / (1024 * 1024)).coerceAtLeast(1L)
+                    val dlMb = (req.downloadBytes / (1024 * 1024)).coerceAtLeast(1L)
+                    _state.value = UpdateState.Failed(
+                        info,
+                        "Not enough storage for Android installation staging (~${totalMb}MB needed; ${dlMb}MB download + system staging).",
                         OtaErrorCode.INSUFFICIENT_STORAGE
                     )
                     return@launch

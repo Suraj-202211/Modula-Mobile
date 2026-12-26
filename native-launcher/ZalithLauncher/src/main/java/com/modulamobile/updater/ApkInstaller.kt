@@ -403,13 +403,13 @@ class ApkInstaller @Inject constructor(
             }
 
             if (consumerError != null) {
-                throw consumerError
+                throw java.io.IOException("PackageInstaller session staging failed: ${consumerError?.message}", consumerError)
             }
             if (patchError != null) {
-                throw java.io.IOException("Streaming bsdiff failed: ${patchError?.message}", patchError)
+                throw java.io.IOException("BSDiff patch streaming failed: ${patchError?.message}", patchError)
             }
             if (patchResult != 0) {
-                throw java.io.IOException("Streaming bsdiff returned non-zero code: $patchResult")
+                throw java.io.IOException("BSDiff patch streaming returned non-zero code: $patchResult")
             }
             Log.d(TAG, "[$TAG] STREAM STAGE = SESSION_WRITTEN: sessionId=$sessionId, stagedBytes=$stagedBytes")
 
