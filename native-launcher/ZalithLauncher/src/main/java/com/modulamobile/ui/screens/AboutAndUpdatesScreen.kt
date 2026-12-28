@@ -140,7 +140,7 @@ fun AboutAndUpdatesScreen(
                             text = discoveryStatus.text,
                             style = ModulaTypography.labelSmall,
                             color = when {
-                                discoveryStatus.isError -> Color(0xFFFF6B6B)
+                                discoveryStatus.isError -> TerrainError
                                 discoveryStatus.isUpdateAvailable -> themeColors.primary
                                 else -> TerrainTextSecondary
                             }
