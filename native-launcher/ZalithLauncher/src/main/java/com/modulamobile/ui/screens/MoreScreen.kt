@@ -32,10 +32,11 @@ fun MoreScreen(
     onOpenStorageAndBackup: () -> Unit,
     onOpenAbout: () -> Unit
 ) {
+    val themeColors = LocalModulaColors.current
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(TerrainBg),
+            .background(themeColors.bgBase),
         contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp)
     ) {
         item {
@@ -140,7 +141,7 @@ private fun TerrainSettingsSectionTitle(title: String) {
         text = title,
         fontSize = 13.sp,
         fontWeight = FontWeight.SemiBold,
-        color = TerrainPrimary,
+        color = LocalModulaColors.current.primary,
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 6.dp)
     )
 }

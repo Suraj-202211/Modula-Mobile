@@ -78,7 +78,8 @@ fun MainScaffold(
     LaunchedEffect(Unit) {
         updateViewModel.checkSilently()
     }
-    val themeSelection = com.movtery.zalithlauncher.setting.AllSettings.themeSelection.state
+    val settingsViewModel: com.modulamobile.ui.settings.SettingsViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+    val themeSelection by settingsViewModel.themeSelection.collectAsState()
     val themeColors = remember(themeSelection) {
         com.modulamobile.ui.theme.ThemeManager.getColors(themeSelection)
     }
@@ -88,7 +89,7 @@ fun MainScaffold(
     ) {
     Box(modifier = Modifier
         .fillMaxSize()
-        .background(com.modulamobile.ui.theme.ModulaBgBase)
+        .background(themeColors.bgBase)
         .systemBarsPadding()
     ) {
 
