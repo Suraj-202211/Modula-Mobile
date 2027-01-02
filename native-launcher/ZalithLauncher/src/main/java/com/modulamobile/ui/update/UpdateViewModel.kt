@@ -498,7 +498,8 @@ class UpdateViewModel @Inject constructor(
                             patchFile = apkFile,
                             expectedTargetSha256 = currentPayload.targetSha256,
                             targetVersionCode = targetVersionCode,
-                            targetVersionName = resolvedTargetVersionName
+                            targetVersionName = resolvedTargetVersionName,
+                            expectedTargetSizeBytes = (_state.value as? UpdateState.ReadyToInstall)?.info?.apkSizeBytes ?: -1L
                         )
                     }
                 } catch (e: Exception) {

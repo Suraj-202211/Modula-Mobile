@@ -323,7 +323,8 @@ class ApkInstaller @Inject constructor(
         patchFile: File,
         expectedTargetSha256: String,
         targetVersionCode: Long,
-        targetVersionName: String = ""
+        targetVersionName: String = "",
+        expectedTargetSizeBytes: Long = -1L
     ) {
         if (!sourceApkFile.isFile || !sourceApkFile.canRead()) {
             throw java.io.IOException("Source APK missing or unreadable: ${sourceApkFile.absolutePath}")
@@ -345,6 +346,9 @@ class ApkInstaller @Inject constructor(
                 android.content.pm.PackageInstaller.SessionParams.MODE_FULL_INSTALL
             ).apply {
                 setAppPackageName(context.packageName)
+                if (expectedTargetSizeBytes > 0L) {
+                    setSize(expectedTargetSizeBytes)
+                }
             }
             val sessionId = packageInstaller.createSession(params)
             prefs.edit().putInt("pending_session_id", sessionId).apply()

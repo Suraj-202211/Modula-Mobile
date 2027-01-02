@@ -410,19 +410,21 @@ class UpdateChecker private constructor(
 
     fun calculateStorageRequirement(payload: DownloadPayload, fullApkSize: Long): StorageRequirement {
         val downloadMargin = 256L * 1024
+        // Staging must accommodate the new APK + extracted ABI native libs (~64 MiB) + dexopt/install overhead (~32 MiB)
+        val stagingOverhead = fullApkSize + (96L * 1024 * 1024)
         return when (payload) {
             is DownloadPayload.FullApk -> StorageRequirement(
                 downloadBytes = fullApkSize + downloadMargin,
-                stagingEstimateBytes = fullApkSize
+                stagingEstimateBytes = stagingOverhead
             )
             is DownloadPayload.Patch -> StorageRequirement(
                 downloadBytes = payload.sizeBytes + downloadMargin,
-                stagingEstimateBytes = fullApkSize
+                stagingEstimateBytes = stagingOverhead
             )
             is DownloadPayload.PatchChain -> StorageRequirement(
                 // Multi-hop chains materialize an intermediate APK alongside the active patch
                 downloadBytes = (payload.patches.maxOfOrNull { it.patchSizeBytes } ?: 0L) + fullApkSize + downloadMargin,
-                stagingEstimateBytes = fullApkSize
+                stagingEstimateBytes = stagingOverhead
             )
         }
     }
