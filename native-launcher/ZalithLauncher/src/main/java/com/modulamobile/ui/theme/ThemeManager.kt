@@ -8,7 +8,10 @@ data class ModulaColors(
     val secondary: Color,
     val tertiary: Color,
     val bgBase: Color,
-    val bgSurface: Color
+    val bgSurface: Color,
+    val textPrimary: Color = TerrainTextPrimary,
+    val textSecondary: Color = TerrainTextSecondary,
+    val borderSubtle: Color = TerrainBorder
 )
 
 val LocalModulaColors = staticCompositionLocalOf<ModulaColors> {

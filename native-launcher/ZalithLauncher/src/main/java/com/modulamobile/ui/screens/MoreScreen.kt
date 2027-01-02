@@ -151,7 +151,7 @@ private fun MoreRowDivider() {
     HorizontalDivider(
         modifier = Modifier.padding(start = 56.dp, end = 16.dp),
         thickness = 1.dp,
-        color = TerrainBorder
+        color = LocalModulaColors.current.borderSubtle
     )
 }
 
@@ -174,7 +174,7 @@ private fun MoreSettingRow(
         Icon(
             imageVector = icon,
             contentDescription = title,
-            tint = if (enabled) TerrainTextSecondary else ModulaTextDisabled,
+            tint = if (enabled) LocalModulaColors.current.textSecondary else ModulaTextDisabled,
             modifier = Modifier.size(22.dp)
         )
         Spacer(modifier = Modifier.width(18.dp))
@@ -183,19 +183,19 @@ private fun MoreSettingRow(
                 text = title,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Medium,
-                color = if (enabled) TerrainTextPrimary else ModulaTextDisabled
+                color = if (enabled) LocalModulaColors.current.textPrimary else ModulaTextDisabled
             )
             Text(
                 text = subtitle,
                 fontSize = 12.sp,
-                color = if (enabled) TerrainTextSecondary else ModulaTextDisabled
+                color = if (enabled) LocalModulaColors.current.textSecondary else ModulaTextDisabled
             )
         }
         if (enabled) {
             Icon(
                 imageVector = Icons.Rounded.ChevronRight,
                 contentDescription = null,
-                tint = TerrainTextSecondary,
+                tint = LocalModulaColors.current.textSecondary,
                 modifier = Modifier.size(20.dp)
             )
         }
